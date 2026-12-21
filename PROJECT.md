@@ -6,7 +6,7 @@ Visual version of the research behind this (trends, skills gap, roadmap): https:
 
 ## What it is
 
-Dom is a personal AI agent that Matthew reaches through apps he already has: Telegram, iMessage, email and a phone call. **There is no new mobile app, and none should be proposed.** It does two kinds of work:
+Dom is a personal AI agent that Matthew reaches through apps he already has: iMessage, email and a phone call. **There is no new mobile app, and none should be proposed.** It does two kinds of work:
 
 1. **General assistant.** It reads and writes Google Calendar, searches and drafts in Gmail, researches on the web, and has its own email inbox.
 2. **Adaptive triathlon coach.** It holds Matthew's Ironman training plan as structured data and replans from what he actually does. That covers illness, weekend group rides, missed or shortened sessions, calendar clashes and travel.
@@ -47,8 +47,7 @@ Dom is a personal AI agent that Matthew reaches through apps he already has: Tel
 | Models | Vercel AI Gateway, plain `"provider/model"` strings | Authenticates with OIDC on Vercel, so there are no provider keys. Use the gateway to compare a cheap model against a strong one in evals. |
 | Google | Vercel Connect, Google connector | `vercel connect create google`. Covers Gmail and Calendar over OAuth. Tokens are encrypted, refreshed and fetched only when needed. Wire it into eve with `connect()` from `@vercel/connect/eve` under `agent/connections/`. |
 | Email inbox | eve Chat SDK channel + Resend adapter | Gives the agent its own address. Inbound webhooks are signature-verified. The webhook path differs between docs, so check the installed version. |
-| Telegram | eve native channel | This is the first channel to build. |
-| iMessage | eve channel through Photon | `eve add channel/photon-imessage`. |
+| iMessage | eve channel through Photon | `eve add channel/photon-imessage`. This is the first channel to build (Telegram was dropped). |
 | Phone | Twilio number + separate realtime voice service | See the voice section. |
 | Training data | **Garmin Connect Developer Program, Personal tier** (primary); Strava API, `.fit` uploads and chat logs as fallbacks | Gives actual rides, runs, swims and health data for comparison against the plan. See "Training data: sources, fallback and dedup". |
 | Web search | To decide | Check what eve, AI Gateway or Connect offers before adding a provider. |
@@ -58,7 +57,7 @@ Dom is a personal AI agent that Matthew reaches through apps he already has: Tel
 
 ## eve features this project uses
 
-- **Channels:** Telegram, iMessage, email (Resend), and Twilio. Each conversation is one session, and memory is shared across channels.
+- **Channels:** iMessage, email (Resend), and Twilio. Each conversation is one session, and memory is shared across channels.
 - **Schedules:** a 6am daily brief and a Sunday week review. The model can create, update and cancel its own schedules, scoped to the user, with approval by default.
 - **Approvals:** human-in-the-loop on every side effect.
 - **Subagents and skills:** Coach, Calendar, Inbox and Research, each with its own instructions and evals.
@@ -71,9 +70,9 @@ Dom is a personal AI agent that Matthew reaches through apps he already has: Tel
 ```
 Channels                 eve agent                     Connections
 ---------                ---------                     -----------
-Telegram   ─┐            Orchestrator                  Google Calendar  (Vercel Connect)
-iMessage   ─┼──────────▶  ├─ Coach subagent  ───────▶  Gmail            (Vercel Connect)
-Email inbox─┤             ├─ Calendar subagent         Garmin (primary)  Strava (fallback)
+iMessage   ─┐            Orchestrator                  Google Calendar  (Vercel Connect)
+Email inbox─┼──────────▶  ├─ Coach subagent  ───────▶  Gmail            (Vercel Connect)
+            │            ├─ Calendar subagent         Garmin (primary)  Strava (fallback)
 Phone call ─┘ (via voice  ├─ Inbox subagent            Web search
                service)   └─ Research subagent         Plan + memory store
                          Schedules · Approvals · Memory · Evals
@@ -130,7 +129,7 @@ That keeps all three key sessions, with the tempo run moved and shortened.
 **Fallbacks, in order** (each fills the gap when the one above fails or is late):
 1. **Garmin Personal API** (poll every ~30 minutes, plus an on-demand pull when he says "just finished").
 2. **Strava API** (OAuth, activity webhooks). Catches activities when the Garmin key has expired, the API is down, or the activity came from somewhere that syncs to Strava but not Garmin (MyWhoosh can sync to both).
-3. **`.fit` file sent in chat.** He forwards a file from the watch or MyWhoosh on Telegram; Dom parses it.
+3. **`.fit` file sent in chat.** He forwards a file from the watch or MyWhoosh over iMessage; Dom parses it.
 4. **Chat log.** "Did 3h group ride, about 90 km, felt strong." This is stored as a provisional activity with no device metrics.
 
 A source failing is never silent: each source has a `last_success_at`, and the brief flags anything stale over 24 hours.
@@ -167,7 +166,7 @@ A later skill could scan graduate AI roles in Brisbane and Sydney and draft tail
 You text Dom a change to make to Dom itself, and it comes back with a pull request on its own GitHub repo. Example: "Dom, add a tool that logs swim sessions from Garmin."
 
 **Flow:**
-1. A request arrives on a trusted channel (Telegram or iMessage from your own account).
+1. A request arrives on a trusted channel (iMessage from your own account).
 2. A `builder` subagent (`agent/subagents/builder/`) starts an eve sandbox, clones the repo, makes a branch and writes the change.
 3. In the sandbox it runs typecheck and `eve eval`. If they fail, it fixes and retries a few times, then reports back instead of opening a PR.
 4. It opens a pull request with a summary and the eval results. Vercel builds a preview deploy from the PR.
@@ -186,7 +185,7 @@ You text Dom a change to make to Dom itself, and it comes back with a pull reque
 
 ## Voice
 
-- **Voice notes (phase 4):** transcribe incoming Telegram and iMessage voice notes, and optionally reply with a voice note. No realtime work is needed.
+- **Voice notes (phase 4):** transcribe incoming iMessage voice notes, and optionally reply with a voice note. No realtime work is needed.
 - **Phone calls (phase 5):** eve lists Twilio as a channel, but **no realtime speech-to-speech support was found in eve's docs**, so verify this against the installed version.
   - Planned design: a Twilio number streams call audio over Media Streams (8 kHz mu-law) to a small realtime voice service. Options are OpenAI Realtime, Gemini Live, or LiveKit or Pipecat.
   - That service hands tool calls and transcripts to the eve agent, so calls and chats share one brain and one memory.
@@ -204,9 +203,9 @@ You text Dom a change to make to Dom itself, and it comes back with a pull reque
 
 | Phase | When | Ships | Done when | Skills |
 |---|---|---|---|---|
-| 1 | January (3 weeks) | eve project, Telegram channel, Google Calendar read access, web search, a 6am brief that merges calendar and today's session | He reads the brief every morning | eve, channels, connections, schedules |
+| 1 | January (3 weeks) | eve project, iMessage channel (Photon), Google Calendar read access, web search, a 6am brief that merges calendar and today's session | He reads the brief every morning | eve, channels, connections, schedules |
 | 2 | February | Plan as data, Garmin actuals with fallback and dedup, events, rules and approval diffs, calendar writes, ~40 replanning evals | The worked example passes and real weeks adapt correctly | State design, evals, rules plus LLM |
-| 3 | March | Gmail search and drafts behind approval, own inbox via Resend, iMessage, injection test set | Injection set passes with zero side effects | OAuth, agent security, memory |
+| 3 | March | Gmail search and drafts behind approval, own inbox via Resend, injection test set | Injection set passes with zero side effects | OAuth, agent security, memory |
 | 4 | April | Voice notes in and out | He logs sessions by voice | Speech-to-text, text-to-speech |
 | 5 | May | Twilio number with a realtime voice service bridged to eve | A call can log a ride and change the plan, with latency measured | Realtime voice, telephony |
 | 6 | June | Taper mode, race-day checklist, digital garden write-up | Write-up published with architecture and eval numbers | Writing, portfolio |
@@ -223,14 +222,14 @@ After the race:
 - **Subagents** inherit nothing from the parent, so give each one only the tools it needs. Channels and schedules are root-only.
 - **Connections** are MCP or OpenAPI servers, with tools named `connection__tool`.
 - **Durability:** checkpoints happen at step boundaries. An interrupted step re-runs, so side effects can repeat. **Every side-effect tool (send email, calendar write, plan write) needs an idempotency key or a check before acting.** More than three interrupted steps fails the turn with `STEP_INTERRUPTED`.
-- **Approvals:** `approval` takes `never()`, `once()`, `always()`, `auto()` or `steered()` from `eve/tools/approval`. A paused turn holds no compute. Text-only channels (Twilio, Chat SDK adapters such as Resend) take a typed reply, one request at a time. Telegram's rendering is unconfirmed. Scheduled turns skip approval only if the policy checks app auth.
+- **Approvals:** `approval` takes `never()`, `once()`, `always()`, `auto()` or `steered()` from `eve/tools/approval`. A paused turn holds no compute. Text-only channels (Twilio, Chat SDK adapters such as Resend) take a typed reply, one request at a time. iMessage's rendering is unconfirmed. Scheduled turns skip approval only if the policy checks app auth.
 - **Local vs deployed:** `eve dev` (port 2000) keeps sessions and default memory in memory, so they are lost on restart. It still needs `AI_GATEWAY_API_KEY` in `.env.local`. When deployed, Vercel Workflow, Schedules and Sandbox take over, and the health check is at `/eve/v1/health`.
 - **Memory:** `eve add memory/file` gives Blob-backed memory scoped to the authenticated caller.
 - **Evals:** `evals/*.eval.ts` with `defineEval`, using `t.calledTool`, `t.check`, `t.judge` and `mockModel`. Run with `eve eval --strict`.
 
 ## Templates to borrow from (none to fork whole)
 
-None covers Google Calendar, Gmail, Telegram, a Twilio phone line or plan replanning. Start from `eve init` and lift patterns from these:
+None covers Google Calendar, Gmail, a Twilio phone line or plan replanning. Start from `eve init` and lift patterns from these:
 - **eve Personal Agent** (github.com/vercel-labs/personal-agent-template): iMessage identity mapping via Photon, per-user Blob memory, approval gates, Vercel Connect. Skip its Nuxt web app.
 - **eve GitHub Maintainer / Kody** (github.com/vercel-labs/kody-eve-template): Resend email inbox through the Chat SDK channel (Redis thread state), a scheduled digest, a researcher subagent. The inbound webhook goes to `/eve/v1/resend`.
 - **eve Memory Agent** (github.com/vercel-labs/eve-memory-agent-template): automatic memory recall before each turn.
