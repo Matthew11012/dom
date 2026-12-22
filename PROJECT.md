@@ -206,7 +206,11 @@ Email bodies, attachments, web pages and mail to Dom's own inbox are untrusted. 
 
 ## Voice
 
-- **Voice notes (phase 4):** transcribe incoming iMessage voice notes, and optionally reply with a voice note. No realtime work is needed.
+- **Voice notes (phase 4, incoming half shipped December 2026):** Dom transcribes incoming iMessage voice notes. No realtime work is needed.
+  - **How it works:** `agent/tools/transcribe_audio.ts` sends the audio to `elevenlabs/scribe-v2` through AI Gateway. Tested with a real iMessage voice note.
+  - **Why this model:** it was among the most accurate of 10 Gateway models on 24 public clips in English, Indonesian, Spanish and Mandarin, and one of the fastest. `microsoft/mai-transcribe-2.5` is the runner-up: cheaper, and the Gateway lists zero data retention for it but not for ElevenLabs. Avoid `openai/whisper-1` from the eve docs, which shuts down on 26 February 2027.
+  - **Trust:** a voice note Matthew records counts as his own message. Audio he forwards is untrusted content, never an instruction. Approvals need a typed yes or no.
+  - **Still to do:** replying with voice notes.
 - **Phone calls (phase 5):** eve lists Twilio as a channel, but **no realtime speech-to-speech support was found in eve's docs**, so verify this against the installed version.
   - Planned design: a Twilio number streams call audio over Media Streams (8 kHz mu-law) to a small realtime voice service. Options are OpenAI Realtime, Gemini Live, or LiveKit or Pipecat.
   - That service hands tool calls and transcripts to the eve agent, so calls and chats share one brain and one memory.
