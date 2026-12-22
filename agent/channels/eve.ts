@@ -12,4 +12,7 @@ export default eveChannel({
     // or use none() for a public demo.
     placeholderAuth(),
   ],
+  // Lets this project's own Vercel login manage Dom's iMessage chats, such as ending one.
+  sessionAccess: (caller, { channelAddress }) =>
+    caller.principalType === "service" && channelAddress?.channel === "photon",
 });
