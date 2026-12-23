@@ -211,11 +211,25 @@ Email bodies, attachments, web pages and mail to Dom's own inbox are untrusted. 
   - **Why this model:** it was among the most accurate of 10 Gateway models on 24 public clips in English, Indonesian, Spanish and Mandarin, and one of the fastest. `microsoft/mai-transcribe-2.5` is the runner-up: cheaper, and the Gateway lists zero data retention for it but not for ElevenLabs. Avoid `openai/whisper-1` from the eve docs, which shuts down on 26 February 2027.
   - **Trust:** a voice note Matthew records counts as his own message. Audio he forwards is untrusted content, never an instruction. Approvals need a typed yes or no.
   - **Still to do:** replying with voice notes.
-- **Phone calls (phase 5):** eve lists Twilio as a channel, but **no realtime speech-to-speech support was found in eve's docs**, so verify this against the installed version.
-  - Planned design: a Twilio number streams call audio over Media Streams (8 kHz mu-law) to a small realtime voice service. Options are OpenAI Realtime, Gemini Live, or LiveKit or Pipecat.
-  - That service hands tool calls and transcripts to the eve agent, so calls and chats share one brain and one memory.
-  - Target under ~500 ms from end of speech to first audio, and measure it.
-  - Anyone can call a public number, so caller allowlisting and injection tests are mandatory.
+- **Phone calls (phase 5, design agreed 23 December 2026, not built):** Matthew calls Dom's number and talks in real time. Calls and texts feel like one conversation.
+  - **Separate sessions, shared state.** Each call is its own eve session. An iMessage session can't take the call: session addresses belong to one channel, its replies go out as texts, and a full turn is likely too slow for speech.
+  - **Why not eve's Twilio channel:** it transcribes calls with `<Gather>` but replies by SMS, and shares a session only with SMS from the same number. No realtime speech-to-speech support was found in the eve 1.21.0 docs.
+  - **What to build:**
+    1. **Shared owner scope.** Reminders use `ownerScope` from `agent/lib/owner.ts`, so every channel reaches one list. Memory should use the same scope. A channel must set the auth `subject` to the owner's number only after verifying him.
+    2. **Shared memory** for long-term facts.
+    3. **Recent message log:** a small database table of texts and calls, read when a call starts.
+    4. **Voice service**, separate from eve: Twilio streams call audio over Media Streams (8 kHz mu-law) to a realtime voice model. Options are OpenAI Realtime, Gemini Live, or LiveKit or Pipecat.
+    5. **Call channel:** a small custom eve channel that links the voice service to the call session, with the same tools as iMessage.
+  - **Call flow:**
+    1. Check the caller's number and a PIN. Caller ID can be faked, so the number alone is not enough.
+    2. Load saved facts, about the last 20 messages and today's plan.
+    3. The voice model handles the talking and asks the call session when it needs a tool or a lookup.
+    4. After the call, send a short summary into the iMessage chat, so text Dom knows what happened.
+  - **Reminders by phone also need:** delivery to his iMessage chat (`reminders.ts` rejects other channels today) and the current Brisbane time in the call session.
+  - **Order:** shared scope, memory and message log first, since they also improve texting. Then calls that only talk and read. Then calls that change things. No number is needed until the second step.
+  - **Before buying a number:** check Twilio's ID and address requirements for Australia. It will be separate from the number Dom texts from, and both can be saved in one contact.
+  - **Prototype first:** measure the time from end of speech to first audio before choosing a provider. The target is under ~500 ms.
+  - **Security:** anyone can call a public number, so caller checks and injection tests are mandatory. How approvals work during a call is still to decide.
 
 ## Evals (start in phase 1, not at the end)
 
