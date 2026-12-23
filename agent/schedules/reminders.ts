@@ -3,7 +3,7 @@ import { defineDynamicSchedules } from "eve/schedules";
 import { never } from "eve/tools/approval";
 import { z } from "zod";
 import photon from "../channels/photon.js";
-import { isOwner } from "#lib/owner.js";
+import { isOwner, ownerScope } from "#lib/owner.js";
 import { assertReminderTiming } from "#lib/time.js";
 
 export default defineDynamicSchedules({
@@ -13,6 +13,8 @@ export default defineDynamicSchedules({
       text: z.string().min(1).max(1000).describe("What to remind him about, such as 'buy groceries'."),
     })
     .strict(),
+  // One shared list across channels. The default scope is per channel identity.
+  scope: ({ session }) => ownerScope(session.auth.current?.subject),
   preparePayload({ text }, { channel, expression }) {
     assertReminderTiming(expression);
     const threadId = isChannel(channel, photon) ? channel.metadata.threadId : null;
