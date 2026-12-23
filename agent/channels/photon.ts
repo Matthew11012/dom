@@ -1,6 +1,7 @@
 import { connectPhotonCredentials } from "@vercel/connect/eve";
 import { defaultPhotonAuth, photonIMessageChannel } from "eve/channels/photon";
 import { isOwner } from "#lib/owner.js";
+import { homeTime } from "#lib/time.js";
 
 export default photonIMessageChannel({
   credentials: connectPhotonCredentials("photon/dom"),
@@ -12,6 +13,10 @@ export default photonIMessageChannel({
       );
       return null;
     }
-    return { auth: defaultPhotonAuth(message) };
+    return {
+      auth: defaultPhotonAuth(message),
+      // The model has no clock of its own.
+      context: [`Message received ${homeTime()}, Brisbane time.`],
+    };
   },
 });
