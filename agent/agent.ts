@@ -1,12 +1,11 @@
 import { defineAgent } from "eve";
-import { readEmail } from "#lib/taint.js";
+import { fetchNeedsApproval } from "#lib/web-access.js";
 
 export default defineAgent({
   model: "zai/glm-5.3-flash",
   reasoning: "medium",
-  // A fetched URL can carry private data out, so after reading email Matthew approves each one.
-  approval: ({ toolName }) =>
-    toolName === "web_fetch" && readEmail.get() ? "user-approval" : undefined,
+  approval: ({ toolName, toolInput }) =>
+    toolName === "web_fetch" && fetchNeedsApproval(toolInput?.url) ? "user-approval" : undefined,
   // No copies of Dom: a copy starts with empty state, which would skip the approval above.
   tool: false,
   modelOptions: {

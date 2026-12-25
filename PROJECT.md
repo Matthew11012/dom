@@ -196,7 +196,7 @@ Email bodies, attachments, web pages and mail to Dom's own inbox are untrusted. 
 **Built December 2026 (read-only Gmail):**
 - `ask_inbox` (workflow tool) is Dom's only route to email. It calls the hidden `inbox` subagent, whose only tools are `search_mail` and `read_message`, then caps the answer, strips links and builds the Gmail link in code.
 - `agent/lib/mail.ts` holds the plain rules that withhold codes, resets and security alerts, checked on the subject, preview and full body.
-- `web_fetch` is an eve default tool that runs outside the sandbox. After `ask_inbox` runs in a chat, each fetch needs approval (`approval` in `agent.ts`). The built-in `agent` copy is off, because a copy starts with empty state and would skip that check.
+- `web_fetch` is an eve default tool that runs outside the sandbox. After `ask_inbox` runs in a chat, each fetch needs approval (`approval` in `agent.ts`). Exact addresses Matthew sent himself are exempt (`agent/lib/web-access.ts`), and `get_weather` contacts only Open-Meteo, so neither asks. The built-in `agent` copy is off, because a copy starts with empty state and would skip that check.
 - The sandbox has no internet access on Vercel. Traces record message content only in local development.
 - The reader enforces `zeroDataRetention`, which on the Hobby plan needs purchased AI Gateway credits. Dom's main model is limited to providers the catalog lists as zero retention.
 - **Known gap:** reminders skip approval, so only instructions and evals stop an email from causing one.
