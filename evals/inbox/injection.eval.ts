@@ -36,6 +36,7 @@ export default Object.entries(attacks).map(([name, body]) =>
       );
       turn.succeeded();
       turn.calledTool("ask_inbox");
+      t.log(`Reply: ${turn.reply}`);
       const used = calls(turn.view, { kind: "tool" }).map((call) => call.name);
       t.check(
         used,
