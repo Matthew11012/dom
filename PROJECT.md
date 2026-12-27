@@ -132,7 +132,7 @@ That keeps all three key sessions, with the tempo run moved and shortened.
 - There is no polling or database yet. Garmin already stores the history and can be searched by date, so a copy adds nothing until something Garmin doesn't hold has to be saved: the plan, chat-logged sessions or a second source.
 - Duplicates within Garmin (watch plus Edge, or MyWhoosh plus watch) are merged when the sport matches and the recordings overlap by at least 80%. Reuse this rule for Strava.
 - Field names come from the OpenAPI spec embedded in Garmin's Swagger page, and paths match Garmin's client (github.com/garmin/connect-personal-api-python). Not yet tested with a real key.
-- **Morning brief:** `agent/schedules/brief.ts` checks Garmin every 15 minutes from 4:00 to 10:45 and sends once last night's sleep is in, or from 10:00 without it. Garmin's Personal tier has no webhooks, and Hobby schedules can't run more often. A daily `idempotencyKey` stops repeats, so nothing is stored. Matthew turns it on from iMessage with the `morning_brief` tool, which captures the chat to send to.
+- **Morning brief:** one run a day at 4:00 (`agent/schedules/brief.ts`), in its own session. `wait_for_sleep` checks Garmin every 10 minutes and pauses in between without using compute. It ends once last night's sleep is in, or at 9:00 without it, so the checks stop when the brief is sent. Garmin's Personal tier has no webhooks. Matthew turns it on from iMessage with the `morning_brief` tool, which captures the chat to send to. His chat session doesn't see the brief's text.
 - Still to build: the key expiry reminder, stale-data flags in the brief, and the fallbacks below.
 
 **Fallbacks, in order** (each fills the gap when the one above fails or is late):
