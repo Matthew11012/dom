@@ -126,6 +126,14 @@ That keeps all three key sessions, with the tempo run moved and shortened.
 - **Delivery is pull only.** No webhooks, so a schedule polls it. Nothing can be written back: the Training and Courses APIs (sending workouts to the watch) are business tiers only.
 - **Key expiry:** Dom texts him 7 days before the key expires, and the daily brief says when Garmin data is stale.
 
+**Built December 2026 (live reads, nothing stored yet):**
+- The `coach` subagent has two read-only tools, `list_activities` and `get_recovery`. Dom sends every training question to it, and the coaching rules and athlete numbers live in its instructions.
+- `agent/lib/garmin.ts` swaps `GARMIN_PERSONAL_API_KEY` for a token and makes the requests. `agent/lib/training.ts` holds the pure logic: sport mapping, brick legs, duplicate recordings and weekly totals.
+- There is no polling or database yet. Garmin already stores the history and can be searched by date, so a copy adds nothing until something Garmin doesn't hold has to be saved: the plan, chat-logged sessions or a second source.
+- Duplicates within Garmin (watch plus Edge, or MyWhoosh plus watch) are merged when the sport matches and the recordings overlap by at least 80%. Reuse this rule for Strava.
+- Field names come from the OpenAPI spec embedded in Garmin's Swagger page, and paths match Garmin's client (github.com/garmin/connect-personal-api-python). Not yet tested with a real key.
+- Still to build: the key expiry reminder, stale-data flags in the brief, and the fallbacks below.
+
 **Fallbacks, in order** (each fills the gap when the one above fails or is late):
 1. **Garmin Personal API** (poll every ~30 minutes, plus an on-demand pull when he says "just finished").
 2. **Strava API** (OAuth, activity webhooks). Catches activities when the Garmin key has expired, the API is down, or the activity came from somewhere that syncs to Strava but not Garmin (MyWhoosh can sync to both).
@@ -295,7 +303,7 @@ None covers Google Calendar, Gmail, a Twilio phone line or plan replanning. Star
 
 ## Not verified yet (check against installed docs)
 
-- Garmin Personal API: rate limits, how much history it returns, whether `.fit` files have undocumented fields (VO2 max, recovery time) stripped, and what its terms say about sending data to AI models. Read the Personal swagger docs and terms before building.
+- Garmin Personal API: rate limits (they exist, but no numbers are published), how much history it returns, and whether `.fit` files have undocumented fields (VO2 max, recovery time) stripped. Its FAQ allows personal, non-commercial analysis and leaves the choice of AI provider to you. The full terms, shown when you create a key, are unread.
 - The exact format of the Garmin reference in Strava's `external_id`.
 - How eve's sandbox is configured (`agent/sandbox.ts`): network access, how secrets are passed in, timeouts, and whether a subagent can own its own sandbox.
 - How the GitHub Maintainer (Kody) template authenticates to GitHub and opens PRs.

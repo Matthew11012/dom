@@ -14,6 +14,13 @@ export function homeTime(now = new Date()): string {
   }).format(now);
 }
 
+/** Brisbane date as YYYY-MM-DD, some days before `now`. Brisbane has no daylight saving. */
+export function homeDate(daysAgo = 0, now = new Date()): string {
+  return new Date(now.getTime() - daysAgo * 86_400_000).toLocaleDateString("sv-SE", {
+    timeZone: HOME_TIMEZONE,
+  });
+}
+
 type Timing =
   | { type: "delay"; minutes: number }
   | { type: "single"; at: string; timezone?: string }
