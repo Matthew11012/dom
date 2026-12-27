@@ -133,6 +133,7 @@ export interface DailySummaries {
 export type SleepSummaries = {
   calendarDate: string;
   sleepTimeSeconds?: number | null;
+  sleepWindowConfirmed?: boolean | null;
   sleepQualityTypePK?: string | null;
   awakeCount?: number | null;
 }[];

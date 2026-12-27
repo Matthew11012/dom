@@ -21,6 +21,11 @@ export function homeDate(daysAgo = 0, now = new Date()): string {
   });
 }
 
+/** Hour of the day in Brisbane, 0 to 23. */
+export function homeHour(now = new Date()): number {
+  return Number(now.toLocaleTimeString("en-GB", { timeZone: HOME_TIMEZONE, hour: "2-digit" }));
+}
+
 type Timing =
   | { type: "delay"; minutes: number }
   | { type: "single"; at: string; timezone?: string }
