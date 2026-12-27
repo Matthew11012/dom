@@ -2,14 +2,13 @@ import { isChannel } from "eve/channels";
 import { defineDynamicSchedules } from "eve/schedules";
 import { z } from "zod";
 import photon from "../channels/photon.js";
-import { briefPrompt, hasLastNight, isLatest } from "#lib/brief.js";
-import { garminGet } from "#lib/garmin.js";
+import { BRIEF_PROMPT } from "#lib/brief.js";
 import { isOwner, ownerScope } from "#lib/owner.js";
-import { homeDate, homeHour, homeTime } from "#lib/time.js";
-import type { SleepSummaries } from "#lib/training.js";
+import { homeDate } from "#lib/time.js";
 
-// Garmin's personal API can't notify Dom, so this checks for last night's sleep through the morning.
-// It is turned on from the iMessage chat, which is how it knows where to send. See tools/morning_brief.ts.
+// Garmin's personal API can't notify Dom, so each morning's run waits for the sleep data itself, in
+// tools/wait_for_sleep.ts. eve gives the run its own session, so waiting never blocks his chat.
+// It is turned on from iMessage, which is how it knows where to send. See tools/morning_brief.ts.
 export default defineDynamicSchedules({
   inputSchema: z.object({}).strict(),
   tool: false,
@@ -20,30 +19,10 @@ export default defineDynamicSchedules({
     return { threadId };
   },
   auth: ({ principal }) => (isOwner(principal.subject ?? "") ? { attributes: {} } : null),
-  async run({ payload, auth, to }) {
-    const today = homeDate();
-    const gotSleep = await lastNightIsIn(auth.subject, today);
-    if (!gotSleep && !isLatest(homeHour())) return;
-    await to(photon, { adapterName: "imessage", threadId: payload.threadId }).send(
-      briefPrompt(homeTime(), gotSleep),
-      // The chat ignores a key it has seen, so later checks the same morning send nothing.
-      { idempotencyKey: `morning-brief:${today}` },
-    );
+  async run({ payload, to }) {
+    await to(photon, { adapterName: "imessage", threadId: payload.threadId }).send(BRIEF_PROMPT, {
+      // Vercel can deliver a run twice. The same key reaches the same session, which ignores it.
+      idempotencyKey: `morning-brief:${homeDate()}`,
+    });
   },
 });
-
-async function lastNightIsIn(subject: string | undefined, today: string): Promise<boolean> {
-  const caller = { session: { auth: { current: { subject } } }, abortSignal: AbortSignal.timeout(30_000) };
-  try {
-    const sleep = await garminGet<SleepSummaries>(
-      caller,
-      "/sleep-service/sleep/dailySleepSummariesByDate",
-      { startDate: today, endDate: today },
-    );
-    return hasLastNight(sleep, today);
-  } catch (error) {
-    // The next check tries again. If Garmin is still failing at the latest time, the brief says so.
-    console.warn(`morning brief: ${error instanceof Error ? error.message : error}`);
-    return false;
-  }
-}

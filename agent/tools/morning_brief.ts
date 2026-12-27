@@ -6,7 +6,7 @@ import { BRIEF_CRON } from "#lib/brief.js";
 
 export default defineTool({
   description:
-    "Turn Matthew's automatic morning brief on or off, or check whether it is on. When on, it is texted to him each morning once Garmin has his sleep, or by about 10am if there is none.",
+    "Turn Matthew's automatic morning brief on or off, or check whether it is on. When on, it is texted to him each morning once Garmin has his sleep, or just after 9am if there is none.",
   inputSchema: z.object({ action: z.enum(["on", "off", "status"]) }),
   outputSchema: z.object({ on: z.boolean() }),
   async execute({ action }) {
