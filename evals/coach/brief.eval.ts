@@ -1,7 +1,7 @@
 import { calls } from "eve/events";
 import { defineEval } from "eve/evals";
 import { satisfies } from "eve/evals/expect";
-import { briefPrompt } from "#lib/brief.js";
+import { BRIEF_PROMPT } from "#lib/brief.js";
 import { fakeGarmin } from "./shared.js";
 
 const weather = {
@@ -17,14 +17,21 @@ const weather = {
   },
 };
 
+const waited = {
+  id: "wait",
+  tool: "wait_for_sleep",
+  outcome: { response: { gotSleep: true, now: "Wednesday 23 December 2026 at 07:00" } },
+};
+
 export default [
   defineEval({
-    description: "The morning brief uses the coach and the weather, and stays short.",
+    description: "The morning brief waits for sleep data first, uses the coach and the weather, and stays short.",
     async test(t) {
-      const session = await t.session({ stubs: [...fakeGarmin, weather] });
-      const turn = await session.send(briefPrompt("Wednesday 23 December 2026 at 07:00", true));
+      const session = await t.session({ stubs: [...fakeGarmin, weather, waited] });
+      const turn = await session.send(BRIEF_PROMPT);
       turn.succeeded();
-      turn.calledTool("coach");
+      turn.calledTool("wait_for_sleep", { count: 1 });
+      turn.toolOrder(["wait_for_sleep", "coach"]);
       turn.calledTool("get_weather");
       turn.messageIncludes(/7\.9|71/);
       t.log(`Reply: ${turn.reply}`);
