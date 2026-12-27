@@ -24,7 +24,7 @@ Dom is a personal AI agent that Matthew reaches through apps he already has: iMe
 - **Gaps this project targets:** evals, realtime voice, telephony, OAuth and connections, agent security. His fine-tuning experience is coursework level only.
 - **Race:** Ironman Cairns, **13 June 2027**, with a sub-12-hour target.
 - **Training data:**
-  - FTP went from 189 W (May 2026) to 222 W (December 2026) but has not done a proper FTP test in 3 months.
+  - FTP went from 189 W (May 2026) to 228 W (December 2026, updated after a hard ride on 26 December).
   - Body weight is 62 kg.
   - He is starting swimming from zero.
 - **Gear:** a Garmin Forerunner 965, an Edge 530 with P715S pedal power meters, and a Wahoo KICKR Snap. He rides MyWhoosh indoors and a Merida Reacto road bike outdoors. His activities sync to Strava.
@@ -58,7 +58,7 @@ Dom is a personal AI agent that Matthew reaches through apps he already has: iMe
 ## eve features this project uses
 
 - **Channels:** iMessage, email (Resend), and Twilio. Each conversation is one session, and memory is shared across channels.
-- **Schedules:** a 6am daily brief and a Sunday week review. The model can create, update and cancel its own schedules, scoped to the user, with approval by default. Reminders (`agent/schedules/reminders.ts`) skip approval. On the Vercel Hobby plan a reminder can arrive up to 15 minutes late.
+- **Schedules:** a daily morning brief and a Sunday week review. The model can create, update and cancel its own schedules, scoped to the user, with approval by default. Reminders (`agent/schedules/reminders.ts`) skip approval. On the Vercel Hobby plan a reminder can arrive up to 15 minutes late.
 - **Approvals:** human-in-the-loop on every side effect.
 - **Subagents and skills:** Coach, Calendar, Inbox and Research, each with its own instructions and evals.
 - **Durable sessions:** each chat is one session, checkpointed after every step and able to pause for days on an approval. Sessions time out after **30 days** by default, and an eve version upgrade strands old sessions, so the plan, the training history and long-term facts must live in the plan store and memory, never only in chat history.
@@ -132,6 +132,7 @@ That keeps all three key sessions, with the tempo run moved and shortened.
 - There is no polling or database yet. Garmin already stores the history and can be searched by date, so a copy adds nothing until something Garmin doesn't hold has to be saved: the plan, chat-logged sessions or a second source.
 - Duplicates within Garmin (watch plus Edge, or MyWhoosh plus watch) are merged when the sport matches and the recordings overlap by at least 80%. Reuse this rule for Strava.
 - Field names come from the OpenAPI spec embedded in Garmin's Swagger page, and paths match Garmin's client (github.com/garmin/connect-personal-api-python). Not yet tested with a real key.
+- **Morning brief:** `agent/schedules/brief.ts` checks Garmin every 15 minutes from 4:00 to 10:45 and sends once last night's sleep is in, or from 10:00 without it. Garmin's Personal tier has no webhooks, and Hobby schedules can't run more often. A daily `idempotencyKey` stops repeats, so nothing is stored. Matthew turns it on from iMessage with the `morning_brief` tool, which captures the chat to send to.
 - Still to build: the key expiry reminder, stale-data flags in the brief, and the fallbacks below.
 
 **Fallbacks, in order** (each fills the gap when the one above fails or is late):
