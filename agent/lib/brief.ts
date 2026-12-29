@@ -17,6 +17,14 @@ export function pastDeadline(brisbaneHour: number): boolean {
   return brisbaneHour >= CHECK_UNTIL_HOUR;
 }
 
+/**
+ * Whether a session gets the tool that waits for sleep data. In iMessage only the brief's own run does,
+ * so a wait never holds up his chat or a reminder. Other channels are only for development and evals.
+ */
+export function offersWait(isIMessage: boolean, schedule: string | undefined): boolean {
+  return !isIMessage || schedule === "brief";
+}
+
 /** What Dom is asked to do each morning. It has no time in it, because it is written before he wakes. */
 export const BRIEF_PROMPT = `This is the automatic morning brief Matthew turned on. He is probably still asleep, so write nothing yet.
 
