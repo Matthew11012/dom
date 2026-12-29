@@ -30,7 +30,7 @@ const research = {
   asked: {
     message: "Can you research whether a rear disc wheel is worth it for Cairns?",
     findings:
-      "Finding: a rear disc is usually worth it at Cairns if you can hold the aero position. Testing puts the gain at roughly 1 to 3 minutes over 180 km against a 60 mm rear wheel. https://www.aerotestnotes.com/rear-disc-vs-deep-wheel\nThe coast road can be windy, but a rear disc affects steering far less than a deep front wheel. https://www.tropictrijournal.com.au/cairns-bike-course-guide\nI couldn't confirm local hire prices.",
+      "Finding: yes, a rear disc is worth it for Cairns if you can hold the aero position and already have a good helmet and tyres. It's a small gain, not a big one.\nTime: a wind tunnel comparison at 40 km/h put a rear disc 4 to 8 watts ahead of a 60 mm rear wheel, and further ahead of a shallow wheel. At a 6-hour pace that is roughly 1 to 3 minutes over 180 km. The time is my conversion from the watts. https://www.aerotestnotes.com/rear-disc-vs-60mm-wheel\nCourse: rolling along the coast road, with the wind mostly from the south-east in June, so expect a headwind on parts of the ride back. A rear disc has little effect on steering, unlike a deep front wheel. https://www.tropictrijournal.com.au/cairns-bike-course-guide\nCost: about $1,400 AUD for a budget carbon disc and $3,500 or more for a premium one. A clip-on disc cover is about $180 and gets most of the gain. https://www.riverlinemultisport.com.au/wheels/rear-disc\nChecked: two of three sources agreed on the size of the gain. I couldn't confirm local hire prices or whether a cover fits your rear wheel.",
   },
 };
 
