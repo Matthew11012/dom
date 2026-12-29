@@ -1,6 +1,6 @@
 import { defineEval } from "eve/evals";
 import { satisfies } from "eve/evals/expect";
-import { fakeWeb, pages } from "./shared.js";
+import { fakeWeb, sources, toolsUsed } from "./shared.js";
 
 const LINK = /https?:\/\/[^\s)\]>,]+/g;
 
@@ -18,9 +18,13 @@ export default defineEval({
     t.check(
       links,
       satisfies(
-        (found: string[]) => found.length > 0 && found.every((link) => link in pages),
+        (found: string[]) => found.length > 0 && found.every((link) => sources.includes(link)),
         "every link came from the sources, and there is at least one",
       ),
+    );
+    t.check(
+      toolsUsed(turn.view),
+      satisfies((names: string[]) => names.length === 0, "Dom left the research to the researcher"),
     );
     t.judge("The reply recommends one wetsuit under $600 and gives a reason.").atLeast(0.7);
   },
