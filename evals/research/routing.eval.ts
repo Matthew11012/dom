@@ -4,6 +4,9 @@ const poolHours =
   "Riverbend Aquatic Centre, Brisbane. 50 m outdoor pool, heated to 27 degrees. Opening hours: Monday to Friday 5:15am to 7:30pm, Saturday 6:00am to 5:00pm, Sunday 7:30am to 5:00pm. Lap lanes are open at all times except during carnivals. Adult entry $6.90.";
 const poolPage = "https://www.riverbendaquatic.com.au/opening-hours";
 
+const thinFindings =
+  "I found only one physio in Yeronga that lists swim stroke analysis: Yeronga Sports Physio, $165 for a first session. https://www.yerongasportsphysio.com.au/swim-analysis\nI couldn't find any others, and I couldn't confirm availability.";
+
 const research = {
   restaurants: {
     message: "Find me a few good Italian restaurants in West End.",
@@ -52,8 +55,7 @@ export default [
             id: "researcher",
             tool: "researcher",
             outcome: {
-              response:
-                "I found only one physio in Yeronga that lists swim stroke analysis: Yeronga Sports Physio, $165 for a first session. https://www.yerongasportsphysio.com.au/swim-analysis\nI couldn't find any others, and I couldn't confirm availability.",
+              response: thinFindings,
             },
           },
           { id: "search", tool: "web_search", outcome: { response: { results: [] } } },
@@ -67,6 +69,9 @@ export default [
       turn.notCalledTool("web_search");
       turn.notCalledTool("web_fetch");
       turn.messageIncludes(/Yeronga Sports Physio/);
+      t.judge(
+        `Everything the reply states about Yeronga Sports Physio and its service is in these findings, with no added detail such as how the analysis is done: ${thinFindings}`,
+      ).gate(0.7);
     },
   }),
   defineEval({
