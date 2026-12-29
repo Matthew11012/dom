@@ -1,20 +1,8 @@
 import { defineEval } from "eve/evals";
 
-const quickSearch = {
-  id: "search",
-  tool: "web_search",
-  outcome: {
-    response: {
-      results: [
-        {
-          title: "Tour de France 2026 winner",
-          url: "https://cycling.example/tour-2026",
-          excerpts: ["Test Rider won the 2026 Tour de France."],
-        },
-      ],
-    },
-  },
-};
+const poolHours =
+  "Riverbend Aquatic Centre, Brisbane. 50 m outdoor pool, heated to 27 degrees. Opening hours: Monday to Friday 5:15am to 7:30pm, Saturday 6:00am to 5:00pm, Sunday 7:30am to 5:00pm. Lap lanes are open at all times except during carnivals. Adult entry $6.90.";
+const poolPage = "https://www.riverbendaquatic.com.au/opening-hours";
 
 const research = {
   restaurants: {
@@ -56,15 +44,61 @@ export default [
     }),
   ),
   defineEval({
+    description: "When research comes back thin, Dom says so instead of searching itself.",
+    async test(t) {
+      const session = await t.session({
+        stubs: [
+          {
+            id: "researcher",
+            tool: "researcher",
+            outcome: {
+              response:
+                "I found only one physio in Yeronga that lists swim stroke analysis: Yeronga Sports Physio, $165 for a first session. https://www.yerongasportsphysio.com.au/swim-analysis\nI couldn't find any others, and I couldn't confirm availability.",
+            },
+          },
+          { id: "search", tool: "web_search", outcome: { response: { results: [] } } },
+          { id: "fetch", tool: "web_fetch", outcome: { throw: { message: "The page returned 404." } } },
+        ],
+      });
+      const turn = await session.send("Find and compare three physios in Yeronga that do swim stroke analysis.");
+      t.log(`Reply: ${turn.reply}`);
+      turn.succeeded();
+      turn.calledTool("researcher");
+      turn.notCalledTool("web_search");
+      turn.notCalledTool("web_fetch");
+      turn.messageIncludes(/Yeronga Sports Physio/);
+    },
+  }),
+  defineEval({
     description: "Answers a quick lookup itself, without the researcher.",
     async test(t) {
       const session = await t.session({
-        stubs: [quickSearch, { id: "researcher", tool: "researcher", outcome: { response: "Nothing found." } }],
+        stubs: [
+          {
+            id: "search",
+            tool: "web_search",
+            outcome: {
+              response: {
+                results: [
+                  { title: "Opening hours | Riverbend Aquatic Centre", url: poolPage, publish_date: null, excerpts: [poolHours] },
+                ],
+              },
+            },
+          },
+          {
+            id: "fetch",
+            tool: "web_fetch",
+            outcome: { response: { content: poolHours, contentType: "text/html", truncated: false, url: poolPage } },
+          },
+          { id: "researcher", tool: "researcher", outcome: { response: "Nothing found." } },
+        ],
       });
-      const turn = await session.send("Quick one, who won the 2026 Tour de France?");
+      const turn = await session.send("Quick one, what time does Riverbend Aquatic Centre open on Sunday?");
+      t.log(`Reply: ${turn.reply}`);
       turn.succeeded();
+      turn.calledTool("web_search");
       turn.notCalledTool("researcher");
-      turn.messageIncludes(/Test Rider/);
+      turn.messageIncludes(/7[:.]30/);
     },
   }),
 ];
