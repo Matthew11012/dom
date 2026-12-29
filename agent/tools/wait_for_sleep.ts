@@ -1,12 +1,14 @@
-import { defineWorkflowTool, type WorkflowStepToolContext } from "eve/tools";
+import { isChannel } from "eve/channels";
+import { defineDynamic, defineWorkflowTool, type WorkflowStepToolContext } from "eve/tools";
 import { sleep } from "eve/workflow";
 import { z } from "zod";
-import { hasLastNight, pastDeadline } from "#lib/brief.js";
+import photon from "../channels/photon.js";
+import { hasLastNight, offersWait, pastDeadline } from "#lib/brief.js";
 import { garminGet } from "#lib/garmin.js";
 import { homeDate, homeHour, homeTime } from "#lib/time.js";
 import type { SleepSummaries } from "#lib/training.js";
 
-export default defineWorkflowTool({
+const waitForSleep = defineWorkflowTool({
   description:
     "Only for the automatic morning brief. Waits until Garmin has last night's sleep, checking every 10 minutes until 9am. For any other question about sleep, ask the coach.",
   inputSchema: z.object({}),
@@ -14,12 +16,17 @@ export default defineWorkflowTool({
     "use workflow";
     for (;;) {
       const { gotSleep, late, now } = await checkGarmin(ctx);
-      // Never hold up his own chat, where nobody expects a wait.
-      if (gotSleep || late || !ctx.session.schedule) return { gotSleep, now };
+      if (gotSleep || late) return { gotSleep, now };
       await sleep("10m");
     }
   },
 });
+
+// The check for a scheduled run has to happen here. Inside a workflow tool, eve 1.21.0 leaves
+// `ctx.session.schedule` undefined even in a scheduled run.
+export default defineDynamic((ctx) =>
+  offersWait(isChannel(ctx.channel, photon), ctx.session.schedule?.definition) ? waitForSleep : null,
+);
 
 async function checkGarmin(ctx: WorkflowStepToolContext) {
   "use step";
