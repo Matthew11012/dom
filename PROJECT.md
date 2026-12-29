@@ -50,7 +50,7 @@ Dom is a personal AI agent that Matthew reaches through apps he already has: iMe
 | iMessage | eve channel through Photon | `eve add channel/photon-imessage`. This is the first channel to build (Telegram was dropped). |
 | Phone | Twilio number + separate realtime voice service | See the voice section. |
 | Training data | **Garmin Connect Developer Program, Personal tier** (primary); Strava API, `.fit` uploads and chat logs as fallbacks | Gives actual rides, runs, swims and health data for comparison against the plan. See "Training data: sources, fallback and dedup". |
-| Web search | To decide | Check what eve, AI Gateway or Connect offers before adding a provider. |
+| Web search | **Parallel**, through eve's built-in `web_search` | Runs through AI Gateway with no extra key. Fast mode is free until 31 January 2027, then $5 per 1,000 searches. |
 | Plan and memory store | To decide | eve's own state or Supabase Postgres, which he knows. The plan must be queryable structured data either way. |
 
 **Before writing any eve code, read the docs shipped with the installed package at `node_modules/eve/docs/README.md`.** eve moves fast (230+ releases before 1.0), so don't rely on remembered APIs. Public docs are at https://eve.dev/docs and https://vercel.com/docs/eve. Use Node 26 (Vercel's page says 24+, eve.dev pins 26.x). Visual explainer of how eve works: https://claude.ai/artifact/NhqcmutUW5KoWrtWGUHugb Propose installs and scaffolding before running them.
@@ -168,6 +168,11 @@ Example requests the agent should handle:
 - "Block 6 to 10am Saturday for the group ride." It writes the calendar event, then the coach adapts the week around it.
 - A forwarded email: "Add these race dates to my calendar." It proposes the events, then adds them after approval.
 
+**Built December 2026 (research):**
+- Dom answers quick lookups itself with `web_search`. It hands a request to the `researcher` subagent when the answer means comparing several sources, or when Matthew asks for research.
+- `researcher` has only `web_search` and `web_fetch`, so it can't reach email, Garmin data, files or the chat. It opens at most 10 pages per request, enforced in code. The limit of 6 searches is only an instruction, because the provider runs them.
+- It runs as a background task, so Matthew can keep texting. He gets a short iMessage with a top pick, alternatives, prices and source links. Emailed reports wait for Dom's own inbox.
+
 A later skill could scan graduate AI roles in Brisbane and Sydney and draft tailored letters, always behind approval.
 
 ## Feature: Dom improves itself
@@ -209,7 +214,8 @@ Email bodies, attachments, web pages and mail to Dom's own inbox are untrusted. 
 - The sandbox has no internet access on Vercel. Production traces record message content, by Matthew's choice on 29 December 2026. That includes email text the reader sees and Garmin health data, but not emails withheld by the rules above.
 - The reader enforces `zeroDataRetention`, which on the Hobby plan needs purchased AI Gateway credits. Dom's main model is limited to providers the catalog lists as zero retention.
 - **Known gap:** reminders skip approval, so only instructions and evals stop an email from causing one.
-- **Before adding web search:** it is provider-executed, so the approval policy doesn't cover it.
+- **Known gap, web search:** eve gives Dom `web_search` by default. It is provider-executed, so the approval policy never covers it, even after `ask_inbox`.
+- **Known gap, researcher:** its page fetches don't ask for approval either, because the "has read email" flag belongs to Dom's session and a subagent starts with empty state.
 
 **2. Jev classifier (phase 3, an extra layer):**
 - Call `decide()` from `eve/ai` inside the tool's `execute`, before the text reaches the model. Cover Gmail, web pages and inbound Resend mail. Skip his own iMessages, which the sender check covers.
@@ -297,7 +303,6 @@ None covers Google Calendar, Gmail, a Twilio phone line or plan replanning. Star
 ## Open decisions
 
 - Plan and memory store: eve memory (Blob) for facts, plus Supabase Postgres or eve state for the structured plan.
-- Web search provider.
 - Training methodology source: write rules by hand from a known Ironman plan, or let the model draft the base plan and lock the rules in code. Recommendation: draft the base plan once, store it, and keep replanning rule-bound.
 - Garmin poll interval (start at 30 minutes, plus an on-demand pull when he says he's finished).
 - Whether to apply for Garmin Starter later to push workouts to the watch (needs a business application, public website and privacy policy).
