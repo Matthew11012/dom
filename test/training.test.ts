@@ -6,6 +6,7 @@ import {
   mondayOf,
   recoveryDays,
   sportOf,
+  weekReview,
   weeklyTotals,
   type GarminActivity,
 } from "../agent/lib/training.ts";
@@ -58,17 +59,75 @@ test("keeps separate rides on the same day, and different sports at the same tim
   assert.equal(activities.length, 3);
 });
 
-test("totals each Monday-to-Sunday week and shows when TSS is partial", () => {
+test("takes the load from the other recording when the kept one has none", () => {
+  const watch = garmin("virtual_ride", "2026-12-26 06:00:00", 61, { activityTrainingLoad: 88.4 });
+  const imported = garmin("virtual_ride", "2026-12-26 06:01:00", 60, { avgPower: 150 });
+  const { activities } = canonicalActivities([watch, imported]);
+  assert.deepEqual(activities.map((a) => [a.avgWatts, a.load]), [[150, 88]]);
+  assert.equal("activityTrainingLoad" in imported, false);
+});
+
+test("totals each Monday-to-Sunday week and shows when load is partial", () => {
   const { activities } = canonicalActivities([
-    garmin("cycling", "2026-12-20 06:00:00", 60, { distance: 30_000, trainingStressScore: 50.4 }),
-    garmin("cycling", "2026-12-21 06:00:00", 90, { distance: 45_500, trainingStressScore: 80 }),
+    garmin("cycling", "2026-12-20 06:00:00", 60, { distance: 30_000, activityTrainingLoad: 50.4 }),
+    garmin("cycling", "2026-12-21 06:00:00", 90, { distance: 45_500, activityTrainingLoad: 80 }),
     garmin("cycling", "2026-12-27 06:00:00", 30),
   ]);
   assert.deepEqual(weeklyTotals(activities), [
-    { weekOf: "2026-12-14", sport: "bike", sessions: 1, hours: 1, km: 30, tss: 50, sessionsWithTss: 1 },
-    { weekOf: "2026-12-21", sport: "bike", sessions: 2, hours: 2, km: 45.5, tss: 80, sessionsWithTss: 1 },
+    { weekOf: "2026-12-14", sport: "bike", sessions: 1, hours: 1, km: 30, load: 50, sessionsWithLoad: 1 },
+    { weekOf: "2026-12-21", sport: "bike", sessions: 2, hours: 2, km: 45.5, load: 80, sessionsWithLoad: 1 },
   ]);
   assert.equal(mondayOf("2027-01-01"), "2026-12-28");
+});
+
+test("reviews a week against the three before it", () => {
+  const { activities } = canonicalActivities([
+    garmin("running", "2026-12-01 17:00:00", 60, { activityTrainingLoad: 100 }),
+    garmin("cycling", "2026-12-12 06:00:00", 120, { activityTrainingLoad: 200 }),
+    // Nothing from 14 to 20 December, which counts as a zero week.
+    garmin("cycling", "2026-12-27 06:00:00", 90, { activityTrainingLoad: 150 }),
+    garmin("running", "2026-12-28 06:00:00", 30, { activityTrainingLoad: 40 }),
+  ]);
+  const recovery = recoveryDays(
+    { data: [{ calendarDate: "2026-12-20", heartRate: { restingValue: 50 } }] },
+    [
+      { calendarDate: "2026-12-26", sleepTimeSeconds: 25_200 },
+      { calendarDate: "2026-12-27", sleepTimeSeconds: 28_800 },
+    ],
+    null,
+  );
+  const review = weekReview(activities, recovery, "2026-12-21", "2026-12-28");
+  assert.equal(review.inProgress, false);
+  assert.equal(review.weeksToRace, 24);
+  assert.deepEqual(review.total, { sessions: 1, hours: 1.5, load: 150, sessionsWithLoad: 1 });
+  assert.deepEqual(review.previousWeeks.map((w) => [w.weekOf, w.load]), [
+    ["2026-11-30", 100],
+    ["2026-12-07", 200],
+    ["2026-12-14", 0],
+  ]);
+  assert.deepEqual(review.previousAverage, { hours: 1, load: 100 });
+  // The run on the 28th is after the reviewed week.
+  assert.deepEqual(review.lastSession, [
+    { sport: "swim", date: null, daysAgo: null },
+    { sport: "bike", date: "2026-12-27", daysAgo: 0 },
+    { sport: "run", date: "2026-12-01", daysAgo: 26 },
+  ]);
+  assert.equal(review.recovery.thisWeek.sleepHours, 7.5);
+  assert.equal(review.recovery.thisWeek.restingHr, null);
+  assert.equal(review.recovery.previousWeeks.restingHr, 50);
+  assert.equal(weekReview(activities, recovery, "2026-12-28", "2026-12-28").inProgress, true);
+});
+
+test("gives no average load when an earlier session has none", () => {
+  const { activities } = canonicalActivities([
+    garmin("cycling", "2026-12-15 06:00:00", 60, { activityTrainingLoad: 80 }),
+    garmin("virtual_ride", "2026-12-16 06:00:00", 60),
+    garmin("virtual_ride", "2026-12-23 06:00:00", 60),
+  ]);
+  const review = weekReview(activities, [], "2026-12-21", "2026-12-27");
+  assert.equal(review.total.load, null);
+  assert.equal(review.previousAverage.load, null);
+  assert.equal(review.previousAverage.hours, 0.7);
 });
 
 test("joins recovery feeds by date and leaves gaps as null", () => {

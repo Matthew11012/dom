@@ -14,6 +14,7 @@ const ride = {
   maxHr: 176,
   avgWatts: 138,
   normalizedWatts: 167,
+  load: 212,
   tss: 203,
   intensityFactor: 0.75,
   aerobicEffect: 4.1,
@@ -32,7 +33,7 @@ export const fakeGarmin: ToolStub[] = [
         from: "2026-12-14",
         to: "2026-12-23",
         weeklyTotals: [
-          { weekOf: "2026-12-14", sport: "bike", sessions: 1, hours: 3.6, km: 92.4, tss: 203, sessionsWithTss: 1 },
+          { weekOf: "2026-12-14", sport: "bike", sessions: 1, hours: 3.6, km: 92.4, load: 212, sessionsWithLoad: 1 },
         ],
         activities: [ride],
         duplicatesHidden: 0,
@@ -76,3 +77,42 @@ export const expiredGarmin: ToolStub[] = [
   { id: "activities", tool: "coach/list_activities", outcome: expired },
   { id: "recovery", tool: "coach/get_recovery", outcome: expired },
 ];
+
+/** A bike-only week: the last run was 13 days ago and there is no swim. */
+export const fakeReview: ToolStub = {
+  id: "review",
+  tool: "coach/review_week",
+  outcome: {
+    response: {
+      now: "Sunday 27 December 2026 at 18:00",
+      weeksSearched: 8,
+      weekOf: "2026-12-21",
+      inProgress: false,
+      weeksToRace: 24,
+      total: { sessions: 2, hours: 4.1, load: 318, sessionsWithLoad: 2 },
+      bySport: [
+        { weekOf: "2026-12-21", sport: "bike", sessions: 2, hours: 4.1, load: 318, sessionsWithLoad: 2, km: 114.1 },
+      ],
+      previousWeeks: [
+        { weekOf: "2026-11-30", sessions: 6, hours: 11.1, load: 742, sessionsWithLoad: 6 },
+        { weekOf: "2026-12-07", sessions: 5, hours: 7.5, load: 496, sessionsWithLoad: 5 },
+        { weekOf: "2026-12-14", sessions: 6, hours: 5, load: 367, sessionsWithLoad: 6 },
+      ],
+      previousAverage: { hours: 7.9, load: 535 },
+      lastSession: [
+        { sport: "swim", date: null, daysAgo: null },
+        { sport: "bike", date: "2026-12-26", daysAgo: 1 },
+        { sport: "run", date: "2026-12-14", daysAgo: 13 },
+      ],
+      recovery: {
+        thisWeek: { nightsWithSleep: 7, sleepHours: 7.2, hrv: 69, hrvNormalLow: 60, hrvNormalHigh: 78, restingHr: 48 },
+        previousWeeks: { nightsWithSleep: 21, sleepHours: 7, hrv: 67, hrvNormalLow: 60, hrvNormalHigh: 78, restingHr: 48 },
+      },
+      sessions: [
+        { ...ride, id: "2", name: "Christmas morning ride", startLocal: "2026-12-25 05:54:00", minutes: 153, km: 64.1, climbMetres: 421, avgHr: 126, load: 124, tss: 96 },
+        { ...ride, id: "3", name: "Airport Chop Ride", startLocal: "2026-12-26 05:11:00", minutes: 91, km: 50, climbMetres: 94, avgHr: 153, load: 194, tss: 108 },
+      ],
+      incomplete: false,
+    },
+  },
+};

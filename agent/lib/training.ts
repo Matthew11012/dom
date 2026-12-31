@@ -19,6 +19,7 @@ export interface GarminActivity {
   maxHR?: number | null;
   avgPower?: number | null;
   normPower?: number | null;
+  activityTrainingLoad?: number | null;
   trainingStressScore?: number | null;
   intensityFactor?: number | null;
   aerobicTrainingEffect?: number | null;
@@ -54,6 +55,7 @@ export function toActivity(raw: GarminActivity) {
     maxHr: round(raw.maxHR),
     avgWatts: round(raw.avgPower),
     normalizedWatts: round(raw.normPower),
+    load: round(raw.activityTrainingLoad),
     tss: round(raw.trainingStressScore),
     intensityFactor: round(raw.intensityFactor, 2),
     aerobicEffect: round(raw.aerobicTrainingEffect, 1),
@@ -77,7 +79,10 @@ export function canonicalActivities(raw: GarminActivity[]): {
   );
   const kept: GarminActivity[] = [];
   for (const activity of ranked) {
-    if (!kept.some((other) => isSameSession(activity, other))) kept.push(activity);
+    const same = kept.find((other) => isSameSession(activity, other));
+    // An imported ride, such as one from MyWhoosh, can have power but no Garmin load. Use the watch's.
+    if (same) same.activityTrainingLoad ??= activity.activityTrainingLoad;
+    else kept.push({ ...activity });
   }
   kept.sort((a, b) => a.beginTimestamp - b.beginTimestamp);
   return { activities: kept.map(toActivity), duplicatesHidden: sessions.length - kept.length };
@@ -101,17 +106,94 @@ export function weeklyTotals(activities: Activity[]) {
   const groups = Map.groupBy(activities, (a) => `${mondayOf(a.startLocal.slice(0, 10))} ${a.sport}`);
   return [...groups].map(([key, group]) => {
     const [weekOf, sport] = key.split(" ");
-    const scored = group.filter((a) => a.tss !== null);
-    return {
-      weekOf,
-      sport,
-      sessions: group.length,
-      hours: round(sum(group.map((a) => a.minutes ?? 0)) / 60, 1),
-      km: round(sum(group.map((a) => a.km ?? 0)), 1),
-      tss: scored.length > 0 ? sum(scored.map((a) => a.tss ?? 0)) : null,
-      sessionsWithTss: scored.length,
-    };
+    return { weekOf, sport, ...totals(group), km: round(sum(group.map((a) => a.km ?? 0)), 1) };
   });
+}
+
+/** Load is null when no session has one, so a missing load never reads as an easy week. */
+function totals(group: Activity[]) {
+  const scored = group.filter((a) => a.load !== null);
+  return {
+    sessions: group.length,
+    hours: round(sum(group.map((a) => a.minutes ?? 0)) / 60, 1),
+    load: scored.length > 0 || group.length === 0 ? sum(scored.map((a) => a.load ?? 0)) : null,
+    sessionsWithLoad: scored.length,
+  };
+}
+
+const RACE_DATE = "2027-06-13";
+const PREVIOUS_WEEKS = 3;
+
+/** One Monday-to-Sunday week against the three before it, worked out here so the model never does. */
+export function weekReview(activities: Activity[], recovery: RecoveryDay[], weekOf: string, today: string) {
+  const sunday = addDays(weekOf, 6);
+  const upTo = today < sunday ? today : sunday;
+  const inWeek = (monday: string) => activities.filter((a) => mondayOf(dateOf(a)) === monday);
+  const recoveryIn = (from: string, to: string) => recovery.filter((d) => d.date >= from && d.date <= to);
+
+  const sessions = inWeek(weekOf);
+  const previousWeeks = Array.from({ length: PREVIOUS_WEEKS }, (_, i) => {
+    const monday = addDays(weekOf, -7 * (PREVIOUS_WEEKS - i));
+    return { weekOf: monday, ...totals(inWeek(monday)) };
+  });
+  return {
+    weekOf,
+    inProgress: today < sunday,
+    weeksToRace: Math.round(daysBetween(upTo, RACE_DATE) / 7),
+    total: totals(sessions),
+    bySport: weeklyTotals(sessions),
+    previousWeeks,
+    // An average of partly missing loads would look like a jump in training, so leave it out.
+    previousAverage: {
+      hours: average(previousWeeks.map((w) => w.hours), 1),
+      load: previousWeeks.every((w) => w.sessionsWithLoad === w.sessions)
+        ? average(previousWeeks.map((w) => w.load))
+        : null,
+    },
+    lastSession: (["swim", "bike", "run"] as const).map((sport) => {
+      const last = activities.findLast((a) => a.sport === sport && dateOf(a) <= upTo);
+      return {
+        sport,
+        date: last ? dateOf(last) : null,
+        daysAgo: last ? daysBetween(dateOf(last), upTo) : null,
+      };
+    }),
+    recovery: {
+      thisWeek: recoveryAverages(recoveryIn(weekOf, sunday)),
+      previousWeeks: recoveryAverages(recoveryIn(addDays(weekOf, -7 * PREVIOUS_WEEKS), addDays(weekOf, -1))),
+    },
+    sessions,
+  };
+}
+
+function recoveryAverages(days: RecoveryDay[]) {
+  const latest = days.findLast((d) => d.hrvNormalLow !== null);
+  return {
+    nightsWithSleep: days.filter((d) => d.sleepHours !== null).length,
+    sleepHours: average(days.map((d) => d.sleepHours), 1),
+    hrv: average(days.map((d) => d.hrvLastNight)),
+    hrvNormalLow: latest?.hrvNormalLow ?? null,
+    hrvNormalHigh: latest?.hrvNormalHigh ?? null,
+    restingHr: average(days.map((d) => d.restingHr)),
+  };
+}
+
+/** Mean of the values that exist. */
+function average(values: (number | null)[], digits = 0): number | null {
+  const known = values.filter((value) => value !== null);
+  return known.length > 0 ? round(sum(known) / known.length, digits) : null;
+}
+
+function dateOf(activity: Activity): string {
+  return activity.startLocal.slice(0, 10);
+}
+
+function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+function daysBetween(from: string, to: string): number {
+  return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
 }
 
 /** The Monday on or before a YYYY-MM-DD date. */
@@ -147,6 +229,8 @@ export interface HrvSummaries {
     baseline?: { balancedLow?: number; balancedUpper?: number } | null;
   }[];
 }
+
+export type RecoveryDay = ReturnType<typeof recoveryDays>[number];
 
 /** Joins the three health feeds into one row per day. A gap in one feed stays null. */
 export function recoveryDays(
