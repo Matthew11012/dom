@@ -2,6 +2,8 @@
 export const BUILDER = "self-modification-remote__modify";
 /** The builder's own tool that opens the draft pull request. */
 const PUBLISH = "publish";
+/** Every pull request description has these. AGENTS.md says what goes under each. */
+const HEADINGS = ["## Summary", "## Changes", "## Testing"];
 
 /**
  * eve's approval text shows only the first sentence of the request, and Matthew wants just that. So
@@ -23,7 +25,14 @@ export function codeChangeApproval(toolName: string, input: unknown, scheduled: 
   if (scheduled) {
     return { type: "denied" as const, reason: "Scheduled runs can't change Dom's code." };
   }
-  if (toolName === PUBLISH) return undefined;
+  if (toolName === PUBLISH) {
+    const summary = String((input as { summary?: unknown } | null | undefined)?.summary);
+    if (HEADINGS.every((heading) => summary.split("\n").includes(heading))) return undefined;
+    return {
+      type: "denied" as const,
+      reason: `Not published yet. Rewrite the summary with the headings ${HEADINGS.join(", ")}, as AGENTS.md describes under "Write pull requests", and publish again.`,
+    };
+  }
   if (!hasShortSummary((input as { message?: unknown } | null | undefined)?.message)) {
     return {
       type: "denied" as const,

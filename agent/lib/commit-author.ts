@@ -43,11 +43,20 @@ export async function nameCommit(send: typeof fetch, url: unknown, init: Request
   }
 }
 
+/** Drops the draft notice and file list that eve adds below the description. GitHub shows both itself. */
+export function withoutFooter(url: unknown, init: RequestInit | undefined): RequestInit | undefined {
+  if (url !== `${REPO}/pulls` || init?.method !== "POST" || typeof init.body !== "string") return init;
+  const pull = JSON.parse(init.body);
+  const footer = String(pull.body).lastIndexOf("\n\n---\n\nThis is a draft proposal.");
+  return footer < 0 ? init : { ...init, body: JSON.stringify({ ...pull, body: pull.body.slice(0, footer) }) };
+}
+
 let installed = false;
 
 /**
- * eve 1.21.0 has no setting for the author or message of the builder's commits, so this changes
- * them as eve talks to GitHub. If eve changes how it makes commits, they go back to its defaults.
+ * eve 1.21.0 has no setting for the author or message of the builder's commits, or for the footer on
+ * its pull requests, so this changes them as eve talks to GitHub. If eve changes those requests,
+ * they go back to its defaults.
  */
 export function creditMatthew(): void {
   if (installed) return;
@@ -55,6 +64,6 @@ export function creditMatthew(): void {
   const send = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     await nameCommit(send, input, init);
-    return send(input, withAuthor(input, init));
+    return send(input, withoutFooter(input, withAuthor(input, init)));
   };
 }

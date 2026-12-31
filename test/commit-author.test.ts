@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nameCommit, withAuthor } from "../agent/lib/commit-author.ts";
+import { nameCommit, withAuthor, withoutFooter } from "../agent/lib/commit-author.ts";
 
 const url = "https://api.github.com/repos/Matthew11012/dom/git/commits";
 const init = { method: "POST", body: JSON.stringify({ message: "m", tree: "t", parents: ["p"] }) };
@@ -54,4 +54,13 @@ test("only the builder's own branches are renamed, and a failure doesn't stop th
   await nameCommit(send, `${repo}/git/refs`, open("eve-self-modification/a/b"));
   assert.equal(writes.length, 0);
   await nameCommit(fakeGitHub(500).send, `${repo}/pulls`, open("eve-self-modification/a/b"));
+});
+
+test("eve's footer is removed from the pull request and nothing else", () => {
+  const post = (body: string) => ({ method: "POST", body: JSON.stringify({ title: "t", head: "h", body }) });
+  const footer = "\n\n---\n\nThis is a draft proposal. Merge and deployment have not occurred.\n\n## Changed files\n- `a.ts`";
+  const sent = withoutFooter(`${repo}/pulls`, post(`## Summary\n\n---\n\nText${footer}`));
+  assert.deepEqual(JSON.parse(String(sent?.body)), { title: "t", head: "h", body: "## Summary\n\n---\n\nText" });
+  const plain = post("## Summary");
+  assert.equal(withoutFooter(`${repo}/pulls`, plain), plain);
 });
