@@ -76,7 +76,13 @@ const expired = {
 export const expiredGarmin: ToolStub[] = [
   { id: "activities", tool: "coach/list_activities", outcome: expired },
   { id: "recovery", tool: "coach/get_recovery", outcome: expired },
+  { id: "review", tool: "coach/review_week", outcome: expired },
 ];
+
+const airportRide = {
+  ...ride,
+  id: "3", name: "Airport Chop Ride", startLocal: "2026-12-26 05:11:00", minutes: 91, km: 50, climbMetres: 94, avgHr: 153, load: 194, tss: 108,
+};
 
 /** A bike-only week: the last run was 13 days ago and there is no swim. */
 export const fakeReview: ToolStub = {
@@ -100,17 +106,18 @@ export const fakeReview: ToolStub = {
       ],
       previousAverage: { hours: 7.9, load: 535 },
       lastSession: [
-        { sport: "swim", date: null, daysAgo: null },
-        { sport: "bike", date: "2026-12-26", daysAgo: 1 },
-        { sport: "run", date: "2026-12-14", daysAgo: 13 },
+        { sport: "swim", daysAgo: null },
+        { sport: "bike", daysAgo: 1 },
+        { sport: "run", daysAgo: 13 },
       ],
       recovery: {
         thisWeek: { nightsWithSleep: 7, sleepHours: 7.2, hrv: 69, hrvNormalLow: 60, hrvNormalHigh: 78, restingHr: 48 },
         previousWeeks: { nightsWithSleep: 21, sleepHours: 7, hrv: 67, hrvNormalLow: 60, hrvNormalHigh: 78, restingHr: 48 },
       },
+      highlight: airportRide,
       sessions: [
         { ...ride, id: "2", name: "Christmas morning ride", startLocal: "2026-12-25 05:54:00", minutes: 153, km: 64.1, climbMetres: 421, avgHr: 126, load: 124, tss: 96 },
-        { ...ride, id: "3", name: "Airport Chop Ride", startLocal: "2026-12-26 05:11:00", minutes: 91, km: 50, climbMetres: 94, avgHr: 153, load: 194, tss: 108 },
+        airportRide,
       ],
       incomplete: false,
     },

@@ -108,14 +108,27 @@ test("reviews a week against the three before it", () => {
   assert.deepEqual(review.previousAverage, { hours: 1, load: 100 });
   // The run on the 28th is after the reviewed week.
   assert.deepEqual(review.lastSession, [
-    { sport: "swim", date: null, daysAgo: null },
-    { sport: "bike", date: "2026-12-27", daysAgo: 0 },
-    { sport: "run", date: "2026-12-01", daysAgo: 26 },
+    { sport: "swim", daysAgo: null },
+    { sport: "bike", daysAgo: 0 },
+    { sport: "run", daysAgo: 26 },
   ]);
   assert.equal(review.recovery.thisWeek.sleepHours, 7.5);
   assert.equal(review.recovery.thisWeek.restingHr, null);
   assert.equal(review.recovery.previousWeeks.restingHr, 50);
   assert.equal(weekReview(activities, recovery, "2026-12-28", "2026-12-28").inProgress, true);
+});
+
+test("highlights the highest load, or the longest session without one", () => {
+  const highlight = (loads: (number | undefined)[]) => {
+    const { activities } = canonicalActivities([
+      garmin("cycling", "2026-12-25 06:00:00", 150, { activityName: "Long", activityTrainingLoad: loads[0] }),
+      garmin("cycling", "2026-12-26 06:00:00", 90, { activityName: "Hard", activityTrainingLoad: loads[1] }),
+    ]);
+    return weekReview(activities, [], "2026-12-21", "2026-12-27").highlight?.name;
+  };
+  assert.equal(highlight([124, 194]), "Hard");
+  assert.equal(highlight([undefined, undefined]), "Long");
+  assert.equal(weekReview([], [], "2026-12-21", "2026-12-27").highlight, null);
 });
 
 test("gives no average load when an earlier session has none", () => {

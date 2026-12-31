@@ -152,16 +152,17 @@ export function weekReview(activities: Activity[], recovery: RecoveryDay[], week
     },
     lastSession: (["swim", "bike", "run"] as const).map((sport) => {
       const last = activities.findLast((a) => a.sport === sport && dateOf(a) <= upTo);
-      return {
-        sport,
-        date: last ? dateOf(last) : null,
-        daysAgo: last ? daysBetween(dateOf(last), upTo) : null,
-      };
+      // No date: given both, the model did its own subtraction and got the date wrong.
+      return { sport, daysAgo: last ? daysBetween(dateOf(last), upTo) : null };
     }),
     recovery: {
       thisWeek: recoveryAverages(recoveryIn(weekOf, sunday)),
       previousWeeks: recoveryAverages(recoveryIn(addDays(weekOf, -7 * PREVIOUS_WEEKS), addDays(weekOf, -1))),
     },
+    // The highest load, or the longest session when none has a load.
+    highlight:
+      sessions.toSorted((a, b) => (b.load ?? -1) - (a.load ?? -1) || (b.minutes ?? 0) - (a.minutes ?? 0))[0] ??
+      null,
     sessions,
   };
 }

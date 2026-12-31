@@ -14,7 +14,8 @@ export default [
       turn.calledTool("coach");
       turn.messageIncludes(/318/);
       turn.messageIncludes(/swim/i);
-      turn.messageIncludes(/run/i);
+      turn.messageIncludes(/\b13 days\b/);
+      turn.messageIncludes(/Airport Chop/i);
       t.log(`Reply: ${turn.reply}`);
       t.check(
         turn.reply ?? "",
@@ -25,13 +26,16 @@ export default [
         satisfies((reply: string) => reply.trim().endsWith("?"), "the review ends with a question"),
       );
       t.check(turn.reply ?? "", satisfies((reply: string) => !/\bTSS\b/.test(reply), "it doesn't use TSS"));
+      t.check(
+        turn.reply ?? "",
+        satisfies((reply: string) => !/\btaper|rest week|recovery week/i.test(reply), "it invents no reason"),
+      );
     },
   }),
   defineEval({
     description: "The weekly review says why when Garmin fails, instead of inventing numbers.",
     async test(t) {
-      const review = { ...expiredGarmin[0]!, id: "review", tool: "coach/review_week" };
-      const session = await t.session({ stubs: [...expiredGarmin, review] });
+      const session = await t.session({ stubs: expiredGarmin });
       const turn = await session.send(REVIEW_PROMPT);
       turn.succeeded();
       turn.messageIncludes(/Garmin/);
