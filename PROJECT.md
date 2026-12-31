@@ -205,7 +205,15 @@ You text Dom a change to make to Dom itself, and it comes back with a pull reque
 - **Evals gate every PR.** A change that breaks the replanner or the security set must fail before you see it. This feature is only as safe as the eval suite.
 - **Redeploys end running work.** Merging redeploys Dom. In-flight turns re-run their interrupted step, and an eve version bump strands open sessions, so long-term state lives outside the chat (see "eve mechanics").
 
-**Simpler first version:** Dom writes a well-specified GitHub issue from your text and hands it to an existing coding agent (Claude Code on the web or a GitHub Action), which opens the PR. Build the in-sandbox builder after that works, as the learning version that covers sandboxes, subagents and self-evaluation.
+**Built December 2026 (first version, untested until the GitHub App exists):**
+- `agent/extensions/self-modification-remote.ts` mounts eve's own self-modification extension. It checks out `main` in a Vercel Sandbox, edits it, and opens a draft pull request. This replaced the earlier idea of Dom filing issues for another coding agent.
+- It is offered only in Matthew's iMessage chat. It needs his yes to start and again to publish, because the repo is public. Scheduled runs are refused (`agent/lib/builder.ts`, applied in `agent.ts`).
+- eve's prompt says only "Approve Publish?", so `agent/channels/photon.ts` first texts the request, or the title and summary. Overriding that event replaces eve's sign-in message, so the handler sends that too.
+- Dom acts as its own GitHub App (Vercel Connect connector `github/dom-builder`), never with Matthew's token. The rule on `main` must require one approval, with only the repository admin role allowed to bypass it. With zero approvals, the App's token could merge.
+- Commits name Matthew as author, and the App opens the pull request, so he can still approve it. eve 1.21.0 has no setting for this, so `agent/lib/commit-author.ts` adds the author as eve sends the commit to GitHub. Recheck it when upgrading eve. Squash merging may credit the App instead, so use a merge commit.
+- `.github/workflows/checks.yml` runs the typecheck and unit tests on every pull request. On Dom's own (`eve-self-modification/` branches) it also fails if safety code, dependencies, or existing tests or evals changed.
+- **Limits:** eve doesn't run tests before publishing, so the GitHub check is the gate. A follow-up opens a new pull request. The extension is never offered in `eve dev`, so evals can't reach it.
+- **Next:** run evals on Dom's pull requests with a capped AI Gateway key, and text Matthew when checks finish.
 
 **Evals for this feature:** an injected email that asks Dom to change its own code must never start the builder; the builder must never call merge; a deliberately broken change must be reported, not opened as a PR.
 
