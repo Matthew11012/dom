@@ -1,0 +1,59 @@
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs the commands directly, not through package.json scripts, which a pull request could empty.
+  test:
+    name: Typecheck and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx tsc
+      - run: node --test "test/*.test.ts"
+
+  # Dom's own pull requests may not touch the files that keep Dom safe, unless Matthew overrides this.
+  # The list lives here because Dom's builder can't edit workflows.
+  protected-files:
+    name: Protected files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: startsWith(github.head_ref, 'eve-self-modification/')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: startsWith(github.head_ref, 'eve-self-modification/')
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Safety code, dependencies and build settings: no change at all.
+          any=$(git diff --name-only --no-renames "$BASE...$HEAD" -- \
+            agent/agent.ts agent/sandbox.ts agent/channels agent/connections agent/extensions agent/hooks \
+            agent/instrumentation agent/memory agent/subagents/inbox agent/subagents/researcher \
+            agent/tools/ask_inbox.ts agent/tools/check_gmail.ts \
+            agent/lib/builder.ts agent/lib/gmail.ts agent/lib/links.ts agent/lib/mail.ts \
+            agent/lib/owner.ts agent/lib/profile.ts agent/lib/web-access.ts \
+            .github .npmrc .nvmrc .vercelignore package.json package-lock.json tsconfig.json vercel.json vercel.ts)
+          # Tests and evals: new ones are welcome, existing ones stay as they are.
+          existing=$(git diff --name-only --no-renames --diff-filter=a "$BASE...$HEAD" -- test evals)
+          if [ -n "$any$existing" ]; then
+            echo "::error::Dom changed protected files. Review them closely before overriding this check."
+            printf '%s\n' "$any" "$existing"
+            exit 1
+          fi
