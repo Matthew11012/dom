@@ -5,7 +5,7 @@ import { isOwner } from "#lib/owner.js";
 
 /**
  * Lets Dom propose changes to its own code as draft pull requests. It can't merge or deploy.
- * Approvals are in ../agent.ts, and the text Matthew approves is sent by ../channels/photon.ts.
+ * The approval to start is in ../lib/builder.ts, applied by ../agent.ts.
  */
 export default selfModification({
   source: { git: { repository: "github.com/Matthew11012/dom", directory: "." } },

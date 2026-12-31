@@ -52,6 +52,21 @@ eve deploy --non-interactive --yes [--project <name-or-id>]
 
 A setup may report `eve link` as a prerequisite; run it, then retry the continuation. When a completed setup event has `deploymentRequired: true`, run the `next` command it reports.
 
+## Write pull requests
+
+Use a short imperative title, such as "Add a coin flip tool". It also becomes the commit message. Write the description in plain words with exactly these headings:
+
+```md
+## Summary
+What changes for Matthew and why, in one or two sentences.
+
+## Changes
+- One bullet for each change, naming the file where it helps.
+
+## Testing
+- Each check that was run and its result, then anything that wasn't tested.
+```
+
 ## Validate the change
 
 Run the validation the task requests. When it does not establish the behavior you changed, run the narrowest relevant check.
