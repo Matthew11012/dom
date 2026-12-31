@@ -4,7 +4,7 @@ const BASE_URL = "https://personal.connectapi.garmin.com";
 const HOUR = 3_600_000;
 
 /** Who is asking. A tool's `ctx` fits, and a schedule can build one from its `auth`. */
-interface GarminCaller {
+export interface GarminCaller {
   session: { auth: { current: { subject?: string } | null } };
   abortSignal: AbortSignal;
 }
