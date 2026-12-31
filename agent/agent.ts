@@ -1,11 +1,14 @@
 import { defineAgent } from "eve";
+import { codeChangeApproval } from "#lib/builder.js";
 import { fetchNeedsApproval } from "#lib/web-access.js";
 
 export default defineAgent({
   model: "zai/glm-5.3-flash",
   reasoning: "medium",
-  approval: ({ toolName, toolInput }) =>
-    toolName === "web_fetch" && fetchNeedsApproval(toolInput?.url) ? "user-approval" : undefined,
+  approval: ({ toolName, toolInput, session }) =>
+    toolName === "web_fetch" && fetchNeedsApproval(toolInput?.url)
+      ? "user-approval"
+      : codeChangeApproval(toolName, !!session.schedule),
   // No copies of Dom: a copy starts with empty state, which would skip the approval above.
   tool: false,
   modelOptions: {
