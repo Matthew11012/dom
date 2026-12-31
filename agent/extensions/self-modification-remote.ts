@@ -18,7 +18,7 @@ export default selfModification({
     resolve: ({ capability, repository }) => {
       // eve asks for this token just before it makes the commit.
       if (capability === "publish") creditMatthew();
-      return getToken("github/dom-builder", {
+      return getToken("github/matthew11012-dom-builder", {
         subject: { type: "app" },
         authorizationDetails: [
           {
