@@ -3,14 +3,15 @@ import { fileMemory, inMemory } from "eve/memory/file";
 import { vercelBlob } from "eve/memory/file/vercel";
 import { defineTool } from "eve/tools";
 import { memoryScope } from "#lib/owner.js";
-import { removePrompt, savePrompt } from "#lib/profile.js";
+import { memoryApprovalEnabled, removePrompt, savePrompt } from "#lib/profile.js";
 import { readEmail } from "#lib/web-access.js";
 
 const store = process.env.VERCEL ? vercelBlob({ prefix: "dom/profile" }) : inMemory();
 const file = fileMemory({ backend: store });
 
 /** Once a chat holds email, an email could ask Dom to remember something, so Matthew checks each change. */
-const request = () => (readEmail.get() ? "user-approval" : "not-applicable");
+const request = () =>
+  memoryApprovalEnabled() && readEmail.get() ? "user-approval" : "not-applicable";
 
 /**
  * Lasting facts and preferences about Matthew, in one short list that Dom reads before every reply,

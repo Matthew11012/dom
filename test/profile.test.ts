@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { memoryScope } from "../agent/lib/owner.ts";
-import { removePrompt, savedEntry } from "../agent/lib/profile.ts";
+import { memoryApprovalEnabled, removePrompt, savedEntry } from "../agent/lib/profile.ts";
 
 const document = "<!-- eve-memory-file-v1 lastAllocatedIndex=11 -->\n1: Prefers morning swims.\n11: Keep replies short.\n";
 
@@ -26,4 +26,14 @@ test("only Matthew has a memory when deployed", () => {
   assert.equal(memoryScope(local, false), "owner");
   assert.equal(memoryScope(null, false), null);
   delete process.env.DOM_OWNER_PHONE;
+});
+
+test("only the exact word off turns the memory approval off", () => {
+  delete process.env.DOM_MEMORY_APPROVAL;
+  assert.equal(memoryApprovalEnabled(), true);
+  process.env.DOM_MEMORY_APPROVAL = "false";
+  assert.equal(memoryApprovalEnabled(), true);
+  process.env.DOM_MEMORY_APPROVAL = " OFF ";
+  assert.equal(memoryApprovalEnabled(), false);
+  delete process.env.DOM_MEMORY_APPROVAL;
 });

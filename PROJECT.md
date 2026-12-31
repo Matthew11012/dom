@@ -164,7 +164,7 @@ A source failing is never silent: each source has a `last_success_at`, and the b
 
 **Built December 2026 (facts and preferences):**
 - `agent/memory/profile.ts` is eve's `fileMemory()`: one list of up to 4,000 characters that Dom reads before every turn and edits with `profile__save_memory` and `profile__remove_memory`. On Vercel it lives in the private Blob store under `dom/profile`. Locally it is lost on restart.
-- Once a chat has read email, both tools ask Matthew first. Scheduled runs can read the list but not change it.
+- Once a chat has read email, both tools ask Matthew first. Setting the env var `DOM_MEMORY_APPROVAL=off` turns that off, which lets a malicious email plant or delete a memory unasked. Unset means on. It is separate from `DOM_WEB_APPROVAL`. Scheduled runs can read the list but not change it.
 - A storage failure is logged and the turn carries on without the list.
 - **Known gap:** web pages and research results don't turn that approval on, so only instructions stop one from planting a memory.
 - Subagents can't see the list. Dom passes on what matters.
