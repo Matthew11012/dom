@@ -1,0 +1,56 @@
+/** The little of Postgres Dom needs. Neon in production, PGlite in `eve dev`, evals and tests. */
+export interface Db {
+  query<Row>(text: string, params?: unknown[]): Promise<Row[]>;
+}
+
+/**
+ * Creates the tables. It runs once in each new process, before the first query, so there is no separate
+ * step to forget after a deploy. Every statement must be safe to repeat and must never drop data.
+ */
+export const SCHEMA = [
+  // Two processes can start together, and "if not exists" alone can still clash.
+  "select pg_advisory_xact_lock(7150001)",
+  `create table if not exists items (
+    id integer generated always as identity primary key,
+    list text not null,
+    text text not null,
+    status text not null default 'open' check (status in ('open', 'done', 'removed')),
+    due_on date,
+    created_at timestamptz not null default now(),
+    closed_at timestamptz
+  )`,
+  // An item is open only once per list, so a repeated step can't add it twice.
+  "create unique index if not exists items_open on items (list, lower(text)) where status = 'open'",
+];
+
+let connection: Promise<Db> | undefined;
+
+/** The shared connection. A failed start is forgotten, so the next call tries again. */
+export function db(): Promise<Db> {
+  connection ??= (process.env.VERCEL ? neonDb() : localDb()).catch((error) => {
+    connection = undefined;
+    throw error;
+  });
+  return connection;
+}
+
+async function neonDb(): Promise<Db> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("Dom's database isn't connected: DATABASE_URL is missing.");
+  const { neon } = await import("@neondatabase/serverless");
+  const sql = neon(url);
+  await sql.transaction(SCHEMA.map((statement) => sql.query(statement)));
+  return { query: async <Row>(text: string, params?: unknown[]) => (await sql.query(text, params)) as Row[] };
+}
+
+/** Postgres in memory, empty on every start. Off Vercel, nothing can reach Matthew's real data. */
+export async function localDb(): Promise<Db> {
+  // A name the bundler can't follow, because this is a dev dependency and must not ship.
+  const name = "@electric-sql/pglite";
+  const { PGlite } = (await import(name)) as typeof import("@electric-sql/pglite");
+  const local = new PGlite();
+  await local.transaction(async (tx) => {
+    for (const statement of SCHEMA) await tx.query(statement);
+  });
+  return { query: async <Row>(text: string, params?: unknown[]) => (await local.query<Row>(text, params)).rows };
+}
