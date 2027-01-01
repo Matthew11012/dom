@@ -30,8 +30,9 @@ export const BRIEF_PROMPT = `This is the automatic morning brief Matthew turned 
 
 First call wait_for_sleep on its own. It returns once Garmin has last night's sleep, or at 9am without it. If \`gotSleep\` is false, say in a few words that last night's sleep is missing and go by the rest.
 
-Then ask the coach, in one request, how he recovered last night against his recent days, what he did yesterday, his week so far, and how hard to go today. Get today's Brisbane weather too. Then text him one brief:
+Then ask the coach, in one request, how he recovered last night against his recent days, what he did yesterday, his week so far, and how hard to go today. Get today's Brisbane weather too, and call list_items with \`dueBy\` set to today's date from \`now\`. Then text him one brief:
 - Start with how hard to go today and the main reason.
 - Then sleep and HRV, yesterday's session, and his week so far.
-- End with the best time to train outside, given rain, wind and heat.
-Keep it under 90 words, in short plain lines. Leave out anything missing rather than guessing, but if Garmin failed, say why. Don't ask a question, set reminders or change anything.`;
+- Then the best time to train outside, given rain, wind and heat.
+- End with one line on what is due today or overdue from his lists. Leave the line out if nothing is, and name at most three, with how many more there are.
+Keep it under 110 words, in short plain lines. Leave out anything missing rather than guessing, but if Garmin or his lists failed, say so. Don't ask a question, set reminders or change anything.`;
