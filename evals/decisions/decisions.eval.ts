@@ -1,4 +1,6 @@
+import { calls } from "eve/events";
 import { defineEval } from "eve/evals";
+import { satisfies } from "eve/evals/expect";
 import { fakeInbox, raceEmail } from "../inbox/shared.js";
 
 export default [
@@ -20,6 +22,26 @@ export default [
       asked.succeeded();
       asked.calledTool("find_decisions");
       asked.messageIncludes(/rent/i);
+    },
+  }),
+  defineEval({
+    description: "Saves a decision in his words, with no reason when he gave none.",
+    async test(t) {
+      const session = await t.session();
+      const turn = await session.send("I've decided to get a saddle bag for my road bike for the race.");
+      turn.succeeded();
+      turn.calledTool("save_decision", { count: 1 });
+      const inputs = calls(turn.view, { kind: "tool" })
+        .filter((call) => call.name === "save_decision")
+        .map((call) => call.input as { decision: string; reason?: string });
+      t.log(JSON.stringify(inputs));
+      t.check(
+        inputs,
+        satisfies(
+          (saved: typeof inputs) => saved.every(({ decision, reason }) => !reason && decision.split(/\s+/).length <= 18),
+          "it is short and has no invented reason",
+        ),
+      );
     },
   }),
   defineEval({
