@@ -15,12 +15,14 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@vercel/connect": "^3.0.7",
     "ai": "^7.1.4",
     "eve": "^1.21.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "26.x",
     "just-bash": "^3.6.5",
     "typescript": "7.1.2"
