@@ -72,6 +72,15 @@ export function canonicalActivities(raw: GarminActivity[]): {
   activities: Activity[];
   duplicatesHidden: number;
 } {
+  const kept = mergeRecordings(raw);
+  return {
+    activities: kept.map(toActivity),
+    duplicatesHidden: raw.filter((activity) => !activity.isParent).length - kept.length,
+  };
+}
+
+/** The same as `canonicalActivities`, but keeps Garmin's own fields. */
+function mergeRecordings(raw: GarminActivity[]): GarminActivity[] {
   const sessions = raw.filter((activity) => !activity.isParent);
   // The recording with power, then the longest, is the one worth keeping.
   const ranked = [...sessions].sort(
@@ -84,8 +93,7 @@ export function canonicalActivities(raw: GarminActivity[]): {
     if (same) same.activityTrainingLoad ??= activity.activityTrainingLoad;
     else kept.push({ ...activity });
   }
-  kept.sort((a, b) => a.beginTimestamp - b.beginTimestamp);
-  return { activities: kept.map(toActivity), duplicatesHidden: sessions.length - kept.length };
+  return kept.sort((a, b) => a.beginTimestamp - b.beginTimestamp);
 }
 
 /** Same sport, and the two recordings share at least 80% of the longer one. */
@@ -195,6 +203,105 @@ function addDays(date: string, days: number): string {
 
 function daysBetween(from: string, to: string): number {
   return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+}
+
+/** When a session started and ended, in epoch milliseconds. */
+export type Span = [start: number, end: number];
+
+const MIN_DEBRIEF_MINUTES = 10;
+const MAX_DEBRIEF_AGE = 18 * 3_600_000;
+const BRICK_GAP = 30 * 60_000;
+
+export function spanOf(activity: GarminActivity): Span {
+  return [activity.beginTimestamp, activity.beginTimestamp + span(activity)];
+}
+
+/** Swims, rides, runs and strength work of 10 minutes or more. Walks and brick transitions don't count. */
+function debriefable(raw: GarminActivity[]): GarminActivity[] {
+  return mergeRecordings(raw).filter(
+    (a) => sportOf(a.activityType?.typeKey) !== "other" && (a.duration ?? 0) >= MIN_DEBRIEF_MINUTES * 60,
+  );
+}
+
+/**
+ * Sessions that ended after `since` and haven't had a debrief. They are compared by time, not id,
+ * because the Edge's copy of a ride can arrive after the watch's. Old ones are left out, so a Garmin
+ * outage isn't followed by a pile of late texts.
+ */
+export function newSessions(raw: GarminActivity[], since: number, debriefed: Span[], now: number) {
+  const after = Math.max(since, now - MAX_DEBRIEF_AGE);
+  return debriefable(raw).filter((activity) => {
+    const [start, end] = spanOf(activity);
+    const covered = debriefed.some(
+      ([from, to]) => Math.min(end, to) - Math.max(start, from) >= 0.5 * Math.min(end - start, to - from),
+    );
+    return end > after && !covered;
+  });
+}
+
+/** The sessions with these ids. Without ids, the latest session and the rest of its brick. */
+export function sessionsToDebrief(raw: GarminActivity[], ids?: string[]): GarminActivity[] {
+  if (ids?.length) {
+    const wanted = raw.filter((a) => ids.includes(String(a.activityId)));
+    // An id can belong to a recording that has since been merged into a better one.
+    return mergeRecordings(raw).filter((kept) =>
+      wanted.some((a) => a.activityId === kept.activityId || isSameSession(a, kept)),
+    );
+  }
+  const sessions = debriefable(raw);
+  let first = sessions.length - 1;
+  while (first > 0 && spanOf(sessions[first]!)[0] - spanOf(sessions[first - 1]!)[1] <= BRICK_GAP) first--;
+  return sessions.slice(Math.max(first, 0));
+}
+
+const SIMILAR_LIMIT = 6;
+
+/** One session against the earlier ones in `activities`, worked out here so the model never does. */
+export function compareSession(session: Activity, activities: Activity[]) {
+  const earlier = activities.filter((a) => a.startLocal < session.startLocal);
+  const sameSport = earlier.filter((a) => a.sport === session.sport);
+  const minutes = session.minutes ?? 0;
+  const similar = sameSport
+    .filter((a) => (a.minutes ?? 0) >= 0.7 * minutes && (a.minutes ?? 0) <= 1.4 * minutes)
+    .slice(-SIMILAR_LIMIT);
+  const daysSince = (last: Activity | undefined) =>
+    last ? daysBetween(dateOf(last), dateOf(session)) : null;
+  const { load } = session;
+  return {
+    session: { ...session, pace: paceOf([session]) },
+    similarSessions: typical(similar),
+    allOfThisSport: typical(sameSport),
+    daysSince: {
+      sameSport: daysSince(sameSport.at(-1)),
+      longerOfThisSport: daysSince(sameSport.findLast((a) => (a.minutes ?? 0) >= minutes)),
+      higherLoadAnySport: load === null ? null : daysSince(earlier.findLast((a) => (a.load ?? 0) >= load)),
+    },
+  };
+}
+
+function typical(group: Activity[]) {
+  return {
+    sessions: group.length,
+    minutes: average(group.map((a) => a.minutes)),
+    km: average(group.map((a) => a.km), 1),
+    climbMetres: average(group.map((a) => a.climbMetres)),
+    load: average(group.map((a) => a.load)),
+    avgHr: average(group.map((a) => a.avgHr)),
+    avgWatts: average(group.map((a) => a.avgWatts)),
+    normalizedWatts: average(group.map((a) => a.normalizedWatts)),
+    pace: paceOf(group),
+  };
+}
+
+/** Average pace of runs or swims of one sport, such as "5:42 per km". Null for rides, or without a distance. */
+function paceOf(group: Activity[]): string | null {
+  const measured = group.filter((a) => a.km && a.minutes);
+  const sport = measured[0]?.sport;
+  if (sport !== "run" && sport !== "swim") return null;
+  const perKm = (sum(measured.map((a) => a.minutes!)) * 60) / sum(measured.map((a) => a.km!));
+  const seconds = Math.round(sport === "swim" ? perKm / 10 : perKm);
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return `${clock} per ${sport === "swim" ? "100 m" : "km"}`;
 }
 
 /** The Monday on or before a YYYY-MM-DD date. */

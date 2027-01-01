@@ -58,7 +58,7 @@ Dom is a personal AI agent that Matthew reaches through apps he already has: iMe
 ## eve features this project uses
 
 - **Channels:** iMessage, email (Resend), and Twilio. Each conversation is one session, and memory is shared across channels.
-- **Schedules:** a daily morning brief and a Sunday week review. The model can create, update and cancel its own schedules, scoped to the user, with approval by default. Reminders (`agent/schedules/reminders.ts`) skip approval. On the Vercel Hobby plan a reminder can arrive up to 15 minutes late.
+- **Schedules:** a daily morning brief, a debrief after each workout and a Sunday week review. The model can create, update and cancel its own schedules, scoped to the user, with approval by default. Reminders (`agent/schedules/reminders.ts`) skip approval. On the Vercel Hobby plan a reminder can arrive up to 15 minutes late.
 - **Approvals:** human-in-the-loop on every side effect.
 - **Subagents and skills:** Coach, Calendar, Inbox and Research, each with its own instructions and evals.
 - **Durable sessions:** each chat is one session, checkpointed after every step and able to pause for days on an approval. Sessions time out after **30 days** by default, and an eve version upgrade strands old sessions, so the plan, the training history and long-term facts must live in the plan store and memory, never only in chat history.
@@ -127,14 +127,19 @@ That keeps all three key sessions, with the tempo run moved and shortened.
 - **Key expiry:** Dom texts him 7 days before the key expires, and the daily brief says when Garmin data is stale.
 
 **Built December 2026 (live reads, nothing stored yet):**
-- The `coach` subagent has three read-only tools, `list_activities`, `get_recovery` and `review_week`. Dom sends every training question to it, and the coaching rules and athlete numbers live in its instructions.
+- The `coach` subagent reads Garmin with four tools: `list_activities`, `get_recovery`, `review_week` and `debrief_session`. Dom sends every training question to it, and the coaching rules and athlete numbers live in its instructions.
 - `agent/lib/garmin.ts` swaps `GARMIN_PERSONAL_API_KEY` for a token and makes the requests. `agent/lib/training.ts` holds the pure logic: sport mapping, brick legs, duplicate recordings and weekly totals.
-- There is no polling or database yet. Garmin already stores the history and can be searched by date, so a copy adds nothing until something Garmin doesn't hold has to be saved: the plan, chat-logged sessions or a second source.
+- There is no database yet. Garmin already stores the history and can be searched by date, so a copy adds nothing until something Garmin doesn't hold has to be saved: the plan, chat-logged sessions or a second source.
 - Duplicates within Garmin (watch plus Edge, or MyWhoosh plus watch) are merged when the sport matches and the recordings overlap by at least 80%. Reuse this rule for Strava.
 - Field names come from the OpenAPI spec embedded in Garmin's Swagger page, and paths match Garmin's client (github.com/garmin/connect-personal-api-python). Not yet tested with a real key.
 - **Morning brief:** one run a day at 4:00 (`agent/schedules/brief.ts`), in its own session. `wait_for_sleep` checks Garmin every 10 minutes and pauses in between without using compute. It ends once last night's sleep is in, or at 9:00 without it, so the checks stop when the brief is sent. In iMessage the tool is offered only to the brief's own run, through `defineDynamic`, because eve 1.21.0 doesn't tell a workflow tool that its run was scheduled. Garmin's Personal tier has no webhooks. Matthew turns it on from iMessage with the `morning_brief` tool, which captures the chat to send to. His chat session doesn't see the brief's text.
 - **Weekly review:** Sundays at 6pm (`agent/schedules/weekly-review.ts`), turned on from iMessage with the `weekly_review` tool. `review_week` compares the week with the three before it in code. It measures training with Garmin's load for each activity (`activityTrainingLoad`), Matthew's choice over TSS. The field name comes from a [forum post](https://forums.garmin.com/developer/connect-iq/f/discussion/449306/accessing-training-load-focus-and-training-status-via-the-garmin-connect-personal-api) about the Personal API, which also says acute load, load focus and training status aren't available.
-- **What the review said reaches his chat** through `agent/memory/latest_review.ts`, which keeps the latest text in a private Vercel Blob store and shows it to the chat for a week. Without a store the review still arrives, but his chat can't see it. The brief isn't saved this way yet.
+- **What the review said reaches his chat** through `agent/memory/latest_review.ts`, which keeps the latest text in a private Vercel Blob store and shows it to the chat for a week. `latest_debrief.ts` does the same for a day, and both use `agent/lib/latest-text.ts`. Without a store the review still arrives, but his chat can't see it. The brief isn't saved this way yet.
+- **Workout debrief (January 2027):** after a swim, ride, run or strength session of 10 minutes or more, Dom texts how it compared with similar sessions in the six weeks before, and one thing to change. Turned on from iMessage with the `workout_debrief` tool.
+  - `agent/schedules/workout-debrief.ts` checks Garmin every 15 minutes from 6:00 to 21:45, the shortest interval on Vercel's Hobby plan. No model runs until there is a new session. That is about 2,000 of the plan's 5,000 scheduled runs a month. Each check can also cost a Garmin sign-in, and Garmin doesn't publish its limits, so widen the interval if it starts returning 429.
+  - Covered sessions are kept by time, not id, in the private Blob store (`agent/lib/debrief-store.ts`), because the Edge's copy of a ride can arrive after the watch's. A debrief he asks for counts too, so it isn't sent twice.
+  - It uses whole-session figures only. The Personal API has no laps, so pacing within a session would need the `.fit` file.
+  - Possible next step: an Intervals.icu webhook as a faster trigger, with this check as the backup. It needs a registered app and a privacy policy.
 - Still to build: the key expiry reminder, stale-data flags in the brief, and the fallbacks below.
 
 **Fallbacks, in order** (each fills the gap when the one above fails or is late):

@@ -5,6 +5,7 @@ import {
   canonicalActivities,
   mondayOf,
   recoveryDays,
+  type Activity,
   type DailySummaries,
   type GarminActivity,
   type HrvSummaries,
@@ -13,30 +14,41 @@ import {
 
 const LIMIT = 200;
 
-/** Sessions from the Monday `weeks - 1` weeks ago up to today, oldest first. */
-export async function fetchActivities(ctx: GarminCaller, weeks: number) {
-  const to = homeDate();
-  const from = mondayOf(homeDate((weeks - 1) * 7));
-  const raw =
+/** Every recording in Garmin between two dates, duplicates included. */
+export async function searchActivities(ctx: GarminCaller, from: string, to: string) {
+  return (
     (await garminGet<GarminActivity[]>(ctx, "/activitylist-service/activities/search/activities", {
       startDate: from,
       endDate: to,
       limit: String(LIMIT),
       // Legs of a brick or race, instead of only the combined parent.
       excludeChildren: "false",
-    })) ?? [];
+    })) ?? []
+  );
+}
+
+/** Sessions from the Monday `weeks - 1` weeks ago up to today, oldest first. */
+export async function fetchActivities(ctx: GarminCaller, weeks: number) {
+  const to = homeDate();
+  const from = mondayOf(homeDate((weeks - 1) * 7));
+  const raw = await searchActivities(ctx, from, to);
   const { activities, duplicatesHidden } = canonicalActivities(raw);
   return {
     from,
     to,
-    activities: activities.map((activity) => ({
-      ...activity,
-      name: activity.name && cleanField(activity.name, 100),
-      notes: activity.notes && cleanField(activity.notes, 300),
-    })),
+    activities: activities.map(withCleanText),
     duplicatesHidden,
     // Newest come first from Garmin, so hitting the limit loses the oldest.
     incomplete: raw.length >= LIMIT,
+  };
+}
+
+/** Names and notes can come from other apps, so they are cleaned before the model reads them. */
+export function withCleanText(activity: Activity): Activity {
+  return {
+    ...activity,
+    name: activity.name && cleanField(activity.name, 100),
+    notes: activity.notes && cleanField(activity.notes, 300),
   };
 }
 

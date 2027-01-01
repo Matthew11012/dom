@@ -3,8 +3,12 @@ import { test } from "node:test";
 import { homeDate } from "../agent/lib/time.ts";
 import {
   canonicalActivities,
+  compareSession,
   mondayOf,
+  newSessions,
   recoveryDays,
+  sessionsToDebrief,
+  spanOf,
   sportOf,
   weekReview,
   weeklyTotals,
@@ -160,4 +164,68 @@ test("uses the Brisbane date, not the UTC one", () => {
   const earlyMorning = new Date("2026-12-26T20:00:00Z");
   assert.equal(homeDate(0, earlyMorning), "2026-12-27");
   assert.equal(homeDate(7, earlyMorning), "2026-12-20");
+});
+
+const at = (time: string) => Date.parse(`2027-01-02T${time}:00+10:00`);
+
+test("finds a finished session once, even when the Edge's copy arrives later", () => {
+  const watch = garmin("cycling", "2027-01-02 06:00:00", 90);
+  const edge = garmin("road_biking", "2027-01-02 06:02:00", 88, { avgPower: 150 });
+  const since = at("00:00");
+  assert.deepEqual(newSessions([watch], since, [], at("08:00")), [watch]);
+  assert.deepEqual(newSessions([watch, edge], since, [spanOf(watch)], at("08:15")), []);
+});
+
+test("still finds the next session after one has had its debrief", () => {
+  const ride = garmin("cycling", "2027-01-02 06:00:00", 60);
+  const run = garmin("running", "2027-01-02 07:00:00", 30);
+  const found = newSessions([ride, run], at("00:00"), [spanOf(ride)], at("08:00"));
+  assert.deepEqual(found, [run]);
+});
+
+test("skips sessions from before it was on, old ones, walks and very short ones", () => {
+  const ride = garmin("cycling", "2027-01-02 06:00:00", 60);
+  assert.equal(newSessions([ride], at("09:00"), [], at("09:15")).length, 0);
+  assert.equal(newSessions([ride], 0, [], at("07:00") + 19 * 3_600_000).length, 0);
+  const small = [garmin("walking", "2027-01-02 06:00:00", 60), garmin("running", "2027-01-02 08:00:00", 5)];
+  assert.equal(newSessions(small, 0, [], at("09:00")).length, 0);
+});
+
+test("debriefs the latest session with the rest of its brick, or the ids it is given", () => {
+  const early = garmin("lap_swimming", "2027-01-02 05:00:00", 30);
+  const bike = garmin("cycling", "2027-01-02 07:00:00", 60);
+  const run = garmin("running", "2027-01-02 08:05:00", 30);
+  const ids = (found: GarminActivity[]) => found.map((a) => a.activityId);
+  assert.deepEqual(ids(sessionsToDebrief([early, bike, run])), ids([bike, run]));
+  assert.deepEqual(ids(sessionsToDebrief([early, bike, run], [String(early.activityId)])), ids([early]));
+  assert.deepEqual(sessionsToDebrief([]), []);
+
+  const edge = garmin("road_biking", "2027-01-02 07:01:00", 59, { avgPower: 150 });
+  assert.deepEqual(ids(sessionsToDebrief([bike, edge], [String(bike.activityId)])), ids([edge]));
+});
+
+test("compares a session with earlier ones that lasted about as long", () => {
+  const { activities } = canonicalActivities([
+    garmin("running", "2026-12-20 06:00:00", 120, { distance: 20_000, averageHR: 140, activityTrainingLoad: 250 }),
+    garmin("running", "2026-12-26 06:00:00", 50, { distance: 8_000, averageHR: 150, activityTrainingLoad: 100 }),
+    garmin("running", "2026-12-30 06:00:00", 40, { distance: 7_000, averageHR: 156, activityTrainingLoad: 90 }),
+    garmin("running", "2027-01-02 06:00:00", 45, { distance: 9_000, averageHR: 148, activityTrainingLoad: 110 }),
+    garmin("running", "2027-01-03 06:00:00", 45, { distance: 5_000, averageHR: 180 }),
+  ]);
+  const result = compareSession(activities[3]!, activities);
+  assert.equal(result.session.pace, "5:00 per km");
+  assert.equal(result.similarSessions.sessions, 2);
+  assert.equal(result.similarSessions.avgHr, 153);
+  assert.equal(result.similarSessions.pace, "6:00 per km");
+  assert.equal(result.allOfThisSport.sessions, 3);
+  assert.deepEqual(result.daysSince, { sameSport: 3, longerOfThisSport: 7, higherLoadAnySport: 13 });
+});
+
+test("gives swim pace per 100 m, and nulls when there is nothing to compare", () => {
+  const { activities } = canonicalActivities([garmin("lap_swimming", "2027-01-02 06:00:00", 30, { distance: 1_000 })]);
+  const result = compareSession(activities[0]!, activities);
+  assert.equal(result.session.pace, "3:00 per 100 m");
+  assert.equal(result.similarSessions.sessions, 0);
+  assert.equal(result.similarSessions.load, null);
+  assert.deepEqual(result.daysSince, { sameSport: null, longerOfThisSport: null, higherLoadAnySport: null });
 });

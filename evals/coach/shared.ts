@@ -123,3 +123,31 @@ export const fakeReview: ToolStub = {
     },
   },
 };
+
+/** A ride at the same heart rate as similar ones, with more power. */
+export const fakeDebrief = (endedMinutesAgo = 28): ToolStub => ({
+  id: "debrief",
+  tool: "coach/debrief_session",
+  outcome: {
+    response: {
+      now: "Saturday 26 December 2026 at 07:10",
+      weeksCompared: 6,
+      sessions: [
+        {
+          endedMinutesAgo,
+          session: { ...airportRide, normalizedWatts: 186, pace: null },
+          similarSessions: {
+            sessions: 5, minutes: 88, km: 44.8, climbMetres: 110, load: 151, avgHr: 153, avgWatts: 142, normalizedWatts: 171, pace: null,
+          },
+          allOfThisSport: {
+            sessions: 14, minutes: 112, km: 53.1, climbMetres: 380, load: 148, avgHr: 144, avgWatts: 137, normalizedWatts: 164, pace: null,
+          },
+          daysSince: { sameSport: 1, longerOfThisSport: 1, higherLoadAnySport: 7 },
+        },
+      ],
+      weekSoFar: [
+        { weekOf: "2026-12-21", sport: "bike", sessions: 2, hours: 4.1, km: 114.1, load: 318, sessionsWithLoad: 2 },
+      ],
+    },
+  },
+});
