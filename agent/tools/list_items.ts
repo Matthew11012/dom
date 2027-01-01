@@ -1,6 +1,6 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { ownerDb } from "#lib/list-access.js";
+import { ownerDb } from "#lib/owner-db.js";
 import { listItems } from "#lib/lists.js";
 import { homeDate } from "#lib/time.js";
 

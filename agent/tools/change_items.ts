@@ -1,6 +1,6 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { listChangeApproval, ownerDb } from "#lib/list-access.js";
+import { saveApproval, ownerDb } from "#lib/owner-db.js";
 import { changeItems, changePrompt } from "#lib/lists.js";
 
 export default defineTool({
@@ -26,7 +26,7 @@ export default defineTool({
       .min(1)
       .max(50),
   }),
-  approval: { request: listChangeApproval, prompt: ({ input }) => changePrompt(input.changes) },
+  approval: { request: saveApproval, prompt: ({ input }) => changePrompt(input.changes) },
   async execute({ changes }, ctx) {
     return changeItems(await ownerDb(ctx), changes);
   },
