@@ -47,7 +47,7 @@ jobs:
             agent/agent.ts agent/sandbox.ts agent/channels agent/connections agent/extensions agent/hooks \
             agent/instrumentation agent/memory agent/subagents/inbox agent/subagents/researcher \
             agent/tools/ask_inbox.ts agent/tools/check_gmail.ts \
-            agent/lib/builder.ts agent/lib/commit-author.ts agent/lib/db.ts agent/lib/gmail.ts agent/lib/links.ts agent/lib/list-access.ts agent/lib/mail.ts \
+            agent/lib/builder.ts agent/lib/commit-author.ts agent/lib/db.ts agent/lib/gmail.ts agent/lib/links.ts agent/lib/owner-db.ts agent/lib/mail.ts \
             agent/lib/owner.ts agent/lib/profile.ts agent/lib/web-access.ts \
             .github .npmrc .nvmrc .vercelignore package.json package-lock.json tsconfig.json vercel.json vercel.ts)
           # Tests and evals: new ones are welcome, existing ones stay as they are.
