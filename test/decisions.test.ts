@@ -27,7 +27,10 @@ test("a topic that looks like a saved one is held back until Dom picks", async (
   assert.equal(held.saved, false);
   assert.deepEqual(!held.saved && held.similar.map(({ topic }) => topic), ["race wetsuit"]);
   assert.equal((await findDecisions(db)).decisions.length, 1);
-  const separate = await saveDecision(db, { topic: "race hotel", decision: "Near the start", isNewTopic: true }, origin());
+  // Ruling out a topic it wasn't shown doesn't count.
+  const wrong = await saveDecision(db, { topic: "race hotel", decision: "Near the start", differentFrom: ["race"] }, origin());
+  assert.equal(wrong.saved, false);
+  const separate = await saveDecision(db, { topic: "race hotel", decision: "Near the start", differentFrom: ["Race wetsuit"] }, origin());
   assert.equal(separate.saved, true);
   assert.equal((await findDecisions(db)).decisions.length, 2);
 });
