@@ -13,8 +13,8 @@ export default defineTool({
       .min(1)
       .max(60)
       .describe("What was being decided, in a few words that stay true if the answer changes, such as 'race wetsuit'."),
-    decision: z.string().trim().min(1).max(300).describe("What he chose, in one sentence."),
-    reason: z.string().trim().min(1).max(300).optional().describe("Why, if he said so."),
+    decision: z.string().trim().min(1).max(300).describe("What he chose, in one short sentence close to his own words. Add no details he didn't say."),
+    reason: z.string().trim().min(1).max(300).optional().describe("Why, only if he gave a reason in his own words. Otherwise leave it out. Restating the decision is not a reason."),
     isNewTopic: z.boolean().optional().describe("True only after this tool listed similar topics and none fits."),
   }),
   approval: { request: saveApproval, prompt: ({ input }) => savePrompt(input) },
