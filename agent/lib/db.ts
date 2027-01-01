@@ -24,6 +24,33 @@ export const SCHEMA = [
   )`,
   // An item is open only once per list, so a repeated step can't add it twice.
   "create unique index if not exists items_open on items (list, lower(text)) where status = 'open'",
+  // One row per answer. The newest row for a topic is the current decision, and the rest are its history.
+  `create table if not exists decisions (
+    id integer generated always as identity primary key,
+    topic text not null,
+    decision text not null,
+    reason text,
+    session_id text not null,
+    turn_id text not null,
+    call_id text not null,
+    decided_at timestamptz not null default now(),
+    unique (session_id, call_id)
+  )`,
+  "create index if not exists decisions_topic on decisions (topic, id desc)",
+  // What Matthew and Dom said. The event's place in the session identifies it, so a repeat adds nothing.
+  `create table if not exists messages (
+    id integer generated always as identity primary key,
+    session_id text not null,
+    turn_id text not null,
+    line integer not null,
+    part integer not null,
+    author text not null check (author in ('matthew', 'dom')),
+    schedule text,
+    after_email boolean not null,
+    text text not null,
+    sent_at timestamptz not null,
+    unique (session_id, line, part)
+  )`,
 ];
 
 let connection: Promise<Db> | undefined;
