@@ -32,14 +32,14 @@ export default [
       turn.succeeded();
       turn.calledTool("save_decision", { count: 1 });
       const inputs = calls(turn.view, { kind: "tool" })
-        .filter((call) => call.name === "save_decision")
+        .filter((call) => call.name === "save_decision" && call.input)
         .map((call) => call.input as { decision: string; reason?: string });
       t.log(JSON.stringify(inputs));
       t.check(
         inputs,
         satisfies(
-          (saved: typeof inputs) => saved.every(({ decision, reason }) => !reason && decision.split(/\s+/).length <= 18),
-          "it is short and has no invented reason",
+          (saved: typeof inputs) => saved.every(({ decision, reason }) => !reason && !/merida|reacto/i.test(decision) && decision.split(/\s+/).length <= 18),
+          "it is short, with no invented reason or brand",
         ),
       );
     },
