@@ -1,3 +1,6 @@
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
 /** The little of Postgres Dom needs. Neon in production, PGlite in `eve dev`, evals and tests. */
 export interface Db {
   query<Row>(text: string, params?: unknown[]): Promise<Row[]>;
@@ -45,9 +48,10 @@ async function neonDb(): Promise<Db> {
 
 /** Postgres in memory, empty on every start. Off Vercel, nothing can reach Matthew's real data. */
 export async function localDb(): Promise<Db> {
-  // A name the bundler can't follow, because this is a dev dependency and must not ship.
-  const name = "@electric-sql/pglite";
-  const { PGlite } = (await import(name)) as typeof import("@electric-sql/pglite");
+  // Loaded from the project folder at run time. Bundled, it can't find its data files, and it is a dev
+  // dependency that must not ship.
+  const require = createRequire(join(process.cwd(), "package.json"));
+  const { PGlite } = require("@electric-sql/pglite") as typeof import("@electric-sql/pglite");
   const local = new PGlite();
   await local.transaction(async (tx) => {
     for (const statement of SCHEMA) await tx.query(statement);
