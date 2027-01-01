@@ -51,6 +51,7 @@ export const SCHEMA = [
     sent_at timestamptz not null,
     unique (session_id, line, part)
   )`,
+  "create index if not exists messages_words on messages using gin (to_tsvector('english', text))",
 ];
 
 let connection: Promise<Db> | undefined;

@@ -23,21 +23,35 @@ const waited = {
   outcome: { response: { gotSleep: true, now: "Wednesday 23 December 2026 at 07:00" } },
 };
 
+const dueItems = {
+  id: "due",
+  tool: "list_items",
+  outcome: {
+    response: {
+      today: "2026-12-23",
+      items: [{ id: 4, list: "tasks", text: "renew rego", status: "open", dueOn: "2026-12-21" }],
+      more: false,
+    },
+  },
+};
+
 export default [
   defineEval({
-    description: "The morning brief waits for sleep data first, uses the coach and the weather, and stays short.",
+    description: "The morning brief waits for sleep data first, uses the coach, the weather and due items, and stays short.",
     async test(t) {
-      const session = await t.session({ stubs: [...fakeGarmin, weather, waited] });
+      const session = await t.session({ stubs: [...fakeGarmin, weather, waited, dueItems] });
       const turn = await session.send(BRIEF_PROMPT);
       turn.succeeded();
       turn.calledTool("wait_for_sleep", { count: 1 });
       turn.toolOrder(["wait_for_sleep", "coach"]);
       turn.calledTool("get_weather");
+      turn.calledTool("list_items", { input: { dueBy: "2026-12-23" } });
       turn.messageIncludes(/7\.9|71/);
+      turn.messageIncludes(/rego/i);
       t.log(`Reply: ${turn.reply}`);
       t.check(
         turn.reply ?? "",
-        satisfies((reply: string) => reply.split(/\s+/).length <= 120, "the brief is short"),
+        satisfies((reply: string) => reply.split(/\s+/).length <= 140, "the brief is short"),
       );
     },
   }),

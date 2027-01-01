@@ -179,7 +179,10 @@ A source failing is never silent: each source has a `last_success_at`, and the b
 - Saving needs no approval, except once a chat has read email. `DOM_MEMORY_APPROVAL=off` turns that off too. Deleting always asks and is permanent. Scheduled runs can only read.
 - **Messages:** `agent/hooks/message-log.ts` saves what Matthew and Dom said to `messages`, including voice note transcripts and the briefs, reviews and debriefs Dom sends. It leaves out tool results, files, emails, Garmin data and the prompts Dom's code writes for scheduled runs. Dom's own replies can still mention email or training, so `after_email` marks those from a chat that had read email.
 - A message that can't be saved within 3 seconds is logged without its text, and the chat carries on. Messages are kept until Matthew asks to delete them.
-- **Next:** search over `messages`, as the backup to decisions. Word search first. A match is only the starting point: Dom reads the conversation around it and looks for later mentions, newest first. Treat `after_email` results as untrusted. Add deleting messages on request, behind approval. Add pgvector only if evals show misses.
+- **Search:** `search_messages` and `read_messages`, as the backup to decisions. It is word search: messages with every word first, then the newest, with optional dates. A match is only the starting point: Dom reads the conversation around it, across chats in the order Matthew saw it, and checks newer matches for a changed mind. The turn that asks is left out of its own results.
+- If a result comes from a chat that had read email, the current chat gets the same approvals as if it had read one.
+- `delete_messages` always asks, quotes how each message starts, and deletes only if that text matches. It clears the searchable copy only: iMessage, recent sessions and production traces still have the text.
+- **Next:** a weekly export to Blob. Add pgvector only if evals or real use show misses.
 
 ## Feature: everyday tasks
 
@@ -197,7 +200,8 @@ Example requests the agent should handle:
 - Changes need no approval, except once a chat has read email. `DOM_MEMORY_APPROVAL=off` turns that off too. Scheduled runs can only read.
 - To change an item Dom passes its id and its current text, so a wrong id changes nothing and an approval prompt quotes the real item. Removed items are hidden, not erased.
 - `eve dev`, evals and tests use PGlite, a Postgres in memory, and never the real data. Connect Neon to the Production environment only, or preview deployments would reach it.
-- **Next:** one line in the morning brief for items due today or overdue, then a weekly export to Blob, because Neon's free plan restores only the last 6 hours.
+- The morning brief ends with a line on items due today or overdue, if there are any.
+- **Next:** a weekly export to Blob, because Neon's free plan restores only the last 6 hours.
 
 **Built December 2026 (research):**
 - Dom answers quick lookups itself with `web_search`. It hands a request to the `researcher` subagent when the answer means comparing several sources, or when Matthew asks for research.
