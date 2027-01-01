@@ -12,8 +12,8 @@ export interface NewDecision {
   topic: string;
   decision: string;
   reason?: string;
-  /** Set once Dom has seen the similar topics and this isn't one of them. */
-  isNewTopic?: boolean;
+  /** Saved topics Dom has looked at and ruled out. Naming them proves it saw them. */
+  differentFrom?: string[];
 }
 
 /** Where it was decided, so the conversation around it can be found later. */
@@ -51,17 +51,18 @@ export async function saveDecision(db: Db, input: NewDecision, origin: Origin): 
     `select ${COLUMNS} from decisions where topic = $1 order by id desc limit 1`,
     [topic],
   );
-  if (!previous && !input.isNewTopic) {
+  if (!previous) {
     const similar = await db.query<Decision>(
       `select ${COLUMNS} from (${CURRENT}) latest
-       where to_tsvector('english', topic) @@ ${ANY_WORD} order by id desc limit ${MAX_SHOWN}`,
-      [topic],
+       where to_tsvector('english', topic) @@ ${ANY_WORD} and topic <> all($2::text[])
+       order by id desc limit ${MAX_SHOWN}`,
+      [topic, (input.differentFrom ?? []).map(topicName)],
     );
     if (similar.length > 0) {
       return {
         saved: false,
         reason:
-          "Not saved yet: these topics look similar. If one is the same subject, save again with its exact topic. Otherwise save again with isNewTopic true.",
+          "Not saved yet: these topics look similar. If one is the same subject, save again with its exact topic. Otherwise save again and list them in differentFrom.",
         similar,
       };
     }
