@@ -181,8 +181,8 @@ A source failing is never silent: each source has a `last_success_at`, and the b
 - A message that can't be saved within 3 seconds is logged without its text, and the chat carries on. Messages are kept until Matthew asks to delete them.
 - **Search:** `search_messages` and `read_messages`, as the backup to decisions. It is word search: messages with every word first, then the newest, with optional dates. A match is only the starting point: Dom reads the conversation around it, across chats in the order Matthew saw it, and checks newer matches for a changed mind. The turn that asks is left out of its own results.
 - If a result comes from a chat that had read email, the current chat gets the same approvals as if it had read one.
-- `delete_messages` always asks, quotes how each message starts, and deletes only if that text matches. It clears the searchable copy only: iMessage, recent sessions and production traces still have the text.
-- **Next:** a weekly export to Blob. Add pgvector only if evals or real use show misses.
+- `delete_messages` always asks, quotes how each message starts, and deletes only if that text matches. It clears the searchable copy only: iMessage, recent sessions, production traces and up to four weekly backups still have the text.
+- **Next:** add pgvector only if evals or real use show misses.
 
 ## Feature: everyday tasks
 
@@ -201,7 +201,7 @@ Example requests the agent should handle:
 - To change an item Dom passes its id and its current text, so a wrong id changes nothing and an approval prompt quotes the real item. Removed items are hidden, not erased.
 - `eve dev`, evals and tests use PGlite, a Postgres in memory, and never the real data. Connect Neon to the Production environment only, or preview deployments would reach it.
 - The morning brief ends with a line on items due today or overdue, if there are any.
-- **Next:** a weekly export to Blob, because Neon's free plan restores only the last 6 hours.
+- **Weekly backup:** `agent/schedules/database-backup.ts` copies every table to the private Blob store on Sundays at 3:00 under `dom/database-backup/`, because Neon's free plan restores only the last 6 hours. It is always on and uses no model. It keeps four copies and overwrites the oldest, so deleted messages and decisions leave the backups within about four weeks. A failed run shows only in Vercel's logs. `scripts/restore-backup.ts` puts a copy back and leaves existing rows alone. A new table must be added to `TABLES` in `agent/lib/backup.ts`, and a test fails if it isn't.
 
 **Built December 2026 (research):**
 - Dom answers quick lookups itself with `web_search`. It hands a request to the `researcher` subagent when the answer means comparing several sources, or when Matthew asks for research.
